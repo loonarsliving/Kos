@@ -182,8 +182,7 @@ def check_http(rows, t):
 
 def check_cron_history(rows, t):
     r = rows[0]
-    msg = (f"Riwayat pg_cron: {r['total']:,} baris ({r['size_mb']} MB), "
-           f"{r['older_7d']:,} di antaranya lebih dari 7 hari")
+    msg = f"Riwayat pg_cron: sekitar {r['total']:,} baris ({r['size_mb']} MB)"
     if r["total"] >= t["cron_history_warn_rows"]:
         return [("WARN", msg + ". Tabel ini terus membesar; jadwalkan pembersihan "
                              "(delete from cron.job_run_details where end_time < now() - interval '7 days').")]
@@ -376,10 +375,11 @@ CHECKS = [
         "title": "Riwayat pg_cron menumpuk",
         "requires": "cron.job_run_details",
         "sql": """
-            select count(*)::int as total,
-                   count(*) filter (where end_time < now() - interval '7 days')::int as older_7d,
-                   round(pg_total_relation_size('cron.job_run_details') / 1024.0 / 1024.0, 1)::float as size_mb
-            from cron.job_run_details
+            -- Estimate from the catalog only: a count(*) here scans the whole
+            -- table and took 14 s on a busy production database.
+            select greatest(c.reltuples, 0)::bigint as total,
+                   round(pg_total_relation_size(c.oid) / 1024.0 / 1024.0, 1)::float as size_mb
+            from pg_class c where c.oid = 'cron.job_run_details'::regclass
         """,
         "eval": check_cron_history,
     },

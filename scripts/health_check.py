@@ -54,7 +54,10 @@ def run_db_checks(db_url, thresholds):
         return [("Koneksi database", [("CRIT", f"Tidak bisa terhubung ke database: {_short(e)}")])]
 
     with conn:
-        conn.execute("set statement_timeout = '20s'")
+        # Keep every check light: give up quickly instead of adding load to a
+        # database that is already struggling, and never wait on locks.
+        conn.execute("set statement_timeout = '5s'")
+        conn.execute("set lock_timeout = '1s'")
         conn.execute("set default_transaction_read_only = on")
         conn.execute("set application_name = 'loonars-security-health-check'")
         sections.append(("Koneksi database", [("OK", "Database bisa dihubungi")]))
@@ -71,7 +74,7 @@ def run_db_checks(db_url, thresholds):
                 rows = conn.execute(check["sql"], thresholds).fetchall()
                 findings = check["eval"](rows, thresholds)
                 elapsed = time.monotonic() - started
-                if elapsed > 10:
+                if elapsed > 3:
                     findings.append(("WARN", f"Query pengecekan ini butuh {elapsed:.1f} detik; database sedang berat"))
             except Exception as e:  # noqa: BLE001
                 findings = [("WARN", f"Pengecekan gagal dijalankan: {_short(e)}")]
