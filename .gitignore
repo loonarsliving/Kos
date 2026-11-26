@@ -1,0 +1,8 @@
+# Hasil backup tidak boleh masuk repo
+backups/
+*.sql
+*.sql.gz
+*.tar.gz
+*.gpg
+.env
+__pycache__/

@@ -1,0 +1,84 @@
+name: Backup Supabase
+
+on:
+  schedule:
+    # 18:47 UTC = 01:47 WIB, every day
+    - cron: "47 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  projects:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        run: |
+          echo "matrix=$(jq -c '[.projects[] | {key, name, secret: ("SUPABASE_DB_URL_" + (.key | ascii_upcase))}]' config/projects.json)" >> "$GITHUB_OUTPUT"
+
+  backup:
+    needs: projects
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(needs.projects.outputs.matrix) }}
+    name: backup (${{ matrix.project.key }})
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Dump, verify, encrypt
+        id: dump
+        env:
+          SUPABASE_DB_URL: ${{ secrets[matrix.project.secret] }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          echo "## Backup" >> "$GITHUB_STEP_SUMMARY"
+          bash scripts/backup.sh "${{ matrix.project.key }}" "$RUNNER_TEMP/backups"
+
+      - name: Store encrypted backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.dump.outputs.name }}
+          path: ${{ runner.temp }}/backups/
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Close alarm (backup is fine again)
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/alert.sh close backup "${{ matrix.project.key }}"
+
+      - name: Raise alarm
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > "$RUNNER_TEMP/alert.md" <<EOF
+          ## 🔴 Backup ${{ matrix.project.name }} GAGAL
+
+          Backup harian database \`${{ matrix.project.key }}\` tidak berhasil dibuat atau tidak lolos verifikasi.
+          Buka log run di bawah untuk melihat langkah yang gagal.
+
+          Yang biasanya perlu dicek:
+          - Secret \`${{ matrix.project.secret }}\` dan \`BACKUP_PASSPHRASE\` sudah diisi dan benar
+          - Password database tidak berubah
+          - Connection string memakai **session pooler** (port 5432), bukan direct connection
+          EOF
+          bash scripts/alert.sh open backup "${{ matrix.project.key }}" "$RUNNER_TEMP/alert.md"

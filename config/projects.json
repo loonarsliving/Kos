@@ -1,0 +1,25 @@
+{
+  "thresholds": {
+    "db_size_limit_mb": 8192
+  },
+  "projects": [
+    {
+      "key": "private_living",
+      "name": "Loonars Private Living",
+      "ref": "svcmybsziaelwwdrnzcv",
+      "endpoints": []
+    },
+    {
+      "key": "kos",
+      "name": "Loonars Kos / Keuangan",
+      "ref": "gluoioiimapyhchdasfl",
+      "endpoints": [
+        {
+          "name": "Edge function kos-api",
+          "url": "https://gluoioiimapyhchdasfl.supabase.co/functions/v1/kos-api/rooms",
+          "max_ms": 5000
+        }
+      ]
+    }
+  ]
+}
