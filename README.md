@@ -1,0 +1,36 @@
+# Loonars Tycoon
+
+Game simulator bisnis hospitality berbasis web. Kamu membangun Loonars mulai dari villa maksimal 10 kamar di Yogyakarta, lalu berkembang menjadi grup multi-kota dengan resort dan wahana bermain.
+
+Mekanik permainan mengikuti model bisnis Loonars Private Living (repo `villa`):
+
+- **Bagi hasil 70/30.** Laba bersih (net) dibagi 70% ke pool pemilik unit/investor dan 30% ke Loonars sebagai pengelola.
+- **Rumus laporan.** Revenue (setelah komisi OTA) dikurangi COGS (Rp 65 rb per malam terisi), dikurangi biaya tetap (internet, listrik, channel manager), dikurangi gaji staf, menghasilkan Net.
+- **Jaminan pendapatan minimal.** Investor dijamin menerima jumlah minimal per unit setiap bulan. Bila bagiannya kurang, Loonars yang menambal.
+- **Operasional harian.** Front desk (check-in/out), housekeeping (alur status VD → VC → OC → OOO), staf, gaji, THR dan UMK.
+- **OTA.** Traveloka, tiket.com, Agoda, Booking.com dan Airbnb masing-masing punya komisi dan pasar sendiri. Channel manager diperlukan agar tidak terjadi overbooking.
+- **Tamu.** Tamu bisa komplain, memuji, menulis ulasan, dan melakukan repeat order lewat WhatsApp.
+- **Pendanaan.** Investor saham (term sheet, valuasi, dilusi), pinjaman bank, dan penjualan unit ke investor.
+- **Ekspansi.** Akuisisi (beli atau jadi operator), ekspansi kota (Bandung, Malang–Batu, Bali, Labuan Bajo), resort, dan wahana bermain.
+
+## Menjalankan
+
+Game ini berupa situs statis tanpa build step. Buka `index.html` lewat web server apa saja, misalnya:
+
+```
+python3 -m http.server 8000
+```
+
+Setelah itu buka http://localhost:8000. Untuk Vercel, `vercel.json` sudah menunjuk folder root sebagai output.
+
+## Struktur
+
+| File | Isi |
+|---|---|
+| `js/data.js` | Konstanta: rumus Loonars, OTA, kota & distrik, staf, fasilitas, komplain, investor |
+| `js/util.js` | Format rupiah, tanggal (Lebaran, weekend), acak |
+| `js/world.js` | Pembuatan peta kota, state awal, simpan/muat (localStorage) |
+| `js/sim.js` | Simulasi harian: demand, booking, front desk, HK, ulasan, laporan bulanan, pendanaan, event |
+| `js/map.js` | Peta kota bergaya city-builder (canvas) |
+| `js/ui.js` | Panel, modal manajemen, keputusan, mentor |
+| `js/main.js` | Loop permainan & kecepatan waktu |
