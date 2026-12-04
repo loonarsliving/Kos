@@ -2,27 +2,30 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Loonars Tycoon — Simulator Bisnis Hospitality</title>
+<meta name="theme-color" content="#5DBB4A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/game.css">
 </head>
 <body>
 <div id="app">
   <header id="top">
-    <div class="logo">LOONARS <span>TYCOON</span></div>
-    <div class="tstat date"><div id="t-date">—</div><div class="dayprog"><div id="dayprog"></div></div></div>
+    <div class="logo"><span class="lmark">🏡</span><div>Loonars<small>TYCOON</small></div></div>
+    <div class="pill date"><i>📅</i><div><div id="t-date">—</div><div class="dayprog"><div id="dayprog"></div></div></div></div>
     <div class="speed">
       <button data-act="speed" data-v="0" title="Jeda (Spasi)">⏸</button>
       <button data-act="speed" data-v="1" title="Normal (1)">▶</button>
       <button data-act="speed" data-v="2" title="Cepat (2)">▶▶</button>
       <button data-act="speed" data-v="3" title="Sangat cepat (3)">▶▶▶</button>
     </div>
-    <div class="tstat"><label>Kas</label><b id="t-cash">—</b></div>
-    <div class="tstat"><label>Brand</label><b id="t-brand">—</b></div>
-    <div class="tstat"><label>Valuasi</label><b id="t-val">—</b></div>
-    <div class="tstat"><label>Sahammu</label><b id="t-own">—</b></div>
+    <div class="pill cash"><i>💰</i><div><label>Kas</label><b id="t-cash">—</b></div></div>
+    <div class="pill brand"><i>⭐</i><div><label>Brand</label><b id="t-brand">—</b></div></div>
+    <div class="pill val"><i>📈</i><div><label>Valuasi</label><b id="t-val">—</b></div></div>
+    <div class="pill own"><i>🥧</i><div><label>Sahammu</label><b id="t-own">—</b></div></div>
     <nav>
       <button data-act="openCompany">🏢 Perusahaan</button>
       <button data-act="openFunding">💼 Pendanaan <span class="badge" id="t-offer"></span></button>
@@ -38,6 +41,7 @@
     <aside id="side"></aside>
     <section id="mapwrap">
       <canvas id="map"></canvas>
+      <div id="ticker" data-act="bnav" data-v="log"><i>📰</i><span id="ticker-t">Selamat datang!</span></div>
       <div id="decisions"></div>
       <div id="mentor"></div>
       <div class="zoom"><button data-act="zoom" data-z="in">＋</button><button data-act="zoom" data-z="out">－</button></div>
@@ -46,6 +50,22 @@
     <aside id="panel"></aside>
   </main>
   <footer id="log"></footer>
+  <div id="biz"><button class="shx" data-act="sheet">✕</button><div class="sec-t">Bisnis Loonars</div><div class="biz-stats" id="biz-stats"></div>
+    <div class="biz-grid">
+      <button data-act="openCompany"><span>🏢</span>Perusahaan</button>
+      <button data-act="openFunding"><span>💼</span>Pendanaan <i class="badge" id="b-offer"></i></button>
+      <button data-act="openAcq"><span>🏷️</span>Akuisisi</button>
+      <button data-act="openCities"><span>🗺️</span>Ekspansi kota</button>
+    </div>
+  </div>
+  <nav id="bnav">
+    <button data-act="bnav" data-v="peta" class="on"><span>🗺️</span>Peta</button>
+    <button data-act="bnav" data-v="side"><span>🏡</span>Properti<i class="badge" id="b-dec"></i></button>
+    <button data-act="bnav" data-v="biz"><span>💼</span>Bisnis</button>
+    <button data-act="bnav" data-v="log"><span>📰</span>Kabar</button>
+    <button data-act="bnav" data-v="learn"><span>🎓</span>Belajar</button>
+    <button data-act="openMenu"><span>⚙️</span>Menu</button>
+  </nav>
 </div>
 
 <div id="modal"><div class="mbox"><div class="mhead"><h2 id="mtitle"></h2><button class="x" data-act="close">✕</button></div><div id="mtabs"></div><div id="mbody"></div></div></div>
@@ -54,7 +74,8 @@
 
 <div id="start">
   <div class="sbox">
-    <div class="slogo">LOONARS <span>TYCOON</span></div>
+    <div class="slogo">Loonars <span>Tycoon</span></div>
+    <div class="shouse">🏡</div>
     <div class="ssub">Simulator bisnis hospitality — dari villa 10 kamar di Jogja sampai grup resort & wahana bermain</div>
     <div class="slabel">Pilih karakter</div>
     <div class="gpick">
@@ -82,6 +103,7 @@
 <script src="js/world.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/map.js"></script>
+<script src="js/scene.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
 </body>

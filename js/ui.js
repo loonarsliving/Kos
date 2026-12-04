@@ -16,8 +16,17 @@ function stars(r) { const f = Math.round(r * 2) / 2; let s = ''; for (let i = 1;
 function bar(v, color) { return `<div class="bar"><div style="width:${clamp(v, 0, 1) * 100}%;background:${color || 'var(--sage)'}"></div></div>`; }
 function kpi(label, val, sub, cls = '') { return `<div class="kpi ${cls}"><div class="kl">${label}</div><div class="kv">${val}</div>${sub ? `<div class="ks">${sub}</div>` : ''}</div>`; }
 
+const isMobile = () => window.matchMedia('(max-width:820px)').matches;
+
 const UI = {
-  modal: null, tipEl: null, lastFrame: 0, dirty: true,
+  modal: null, tipEl: null, lastFrame: 0, dirty: true, sheetName: null,
+
+  sheet(name) {
+    this.sheetName = name || null;
+    document.body.dataset.sheet = name || '';
+    const on = ['side', 'biz', 'log'].includes(name) ? name : 'peta';
+    document.querySelectorAll('#bnav [data-act=bnav]').forEach(b => b.classList.toggle('on', b.dataset.v === on));
+  },
 
   init() {
     this.tipEl = $('#tip');
@@ -77,11 +86,16 @@ const UI = {
     $('#t-dec').textContent = nd; $('#t-dec').style.display = nd ? 'inline-block' : 'none';
     const offers = S.proposals.filter(p => p.status === 'offer').length;
     $('#t-offer').textContent = offers; $('#t-offer').style.display = offers ? 'inline-block' : 'none';
+    $('#b-offer').textContent = offers; $('#b-offer').style.display = offers ? 'inline-block' : 'none';
+    $('#b-dec').textContent = nd; $('#b-dec').style.display = nd ? 'inline-block' : 'none';
+    if (this._cash != null && Math.abs(S.cash - this._cash) >= 1) { cash.classList.remove('bump'); void cash.offsetWidth; cash.classList.add('bump'); }
+    this._cash = S.cash;
+    if (this.sheetName === 'biz') $('#biz-stats').innerHTML = kpi('⭐ Brand', Math.round(S.brand) + '<small>/100</small>') + kpi('📈 Valuasi', fmtS(m.valuation)) + kpi('🥧 Sahammu', pct(S.ownership, 1));
   },
 
   // ---------------- sidebar ----------------
   renderSide() {
-    let h = '<div class="sec-t">Kota</div><div class="cities">';
+    let h = '<button class="shx" data-act="sheet">✕</button><div class="sec-t">Kota</div><div class="cities">';
     for (const cid of CITY_ORDER) {
       const C = CITIES[cid];
       if (S.unlocked[cid]) h += `<button class="city ${S.city === cid ? 'on' : ''}" data-act="city" data-c="${cid}">${C.short}</button>`;
@@ -117,7 +131,9 @@ const UI = {
   // ---------------- log ----------------
   renderLog() {
     const cls = { good: 'g', bad: 'b', warn: 'w', gold: 'y', info: '' };
-    $('#log').innerHTML = S.log.slice(0, 60).map(l => `<div class="ll ${cls[l.type] || ''}" ${l.propId ? `data-act="openProp" data-p="${l.propId}"` : ''}><span>${fmtDate(l.d, false)}</span>${esc(l.text).replace(/💡/g, '<b class="tipx">💡</b>')}</div>`).join('');
+    const l0 = S.log[0];
+    if (l0) { const tk = $('#ticker'); tk.className = cls[l0.type] || ''; $('#ticker-t').textContent = l0.text; }
+    $('#log').innerHTML = '<button class="shx" data-act="sheet">✕</button><div class="sec-t">Kabar terbaru</div>' + S.log.slice(0, 60).map(l => `<div class="ll ${cls[l.type] || ''}" ${l.propId ? `data-act="openProp" data-p="${l.propId}"` : ''}><span>${fmtDate(l.d, false)}</span>${esc(l.text).replace(/💡/g, '<b class="tipx">💡</b>')}</div>`).join('');
   },
 
   // ---------------- keputusan ----------------
@@ -137,20 +153,25 @@ const UI = {
     const el = $('#mentor');
     if (this._mentor === t.text) return;
     this._mentor = t.text;
+    el.dataset.act = 'mentor';
+    el.classList.remove('min');
+    clearTimeout(this._mentorT);
+    if (isMobile()) this._mentorT = setTimeout(() => el.classList.add('min'), 9000);
     el.innerHTML = `<div class="mav">${S.player.gender === 'F' ? '👨‍🏫' : '👩‍🏫'}</div><div><div class="mt">${t.title}</div><div class="mx">${t.text}</div></div>`;
   },
 
   // ---------------- panel konteks (kanan) ----------------
   selectPlot(id, silent) {
     const el = $('#panel');
-    if (!id) { el.innerHTML = this.panelDefault(); return; }
+    if (!id) { el.innerHTML = '<button class="shx" data-act="sheet">✕</button>' + this.panelDefault(); if (!silent && this.sheetName === 'panel') this.sheet(null); return; }
+    if (!silent && isMobile()) this.sheet('panel');
     const pl = plotById(id);
     if (!pl) return;
     // jangan render ulang saat pengguna sedang mengetik di panel
     if (silent && el.contains(document.activeElement) && document.activeElement.matches('input,select')) return;
     const st = S.plots[id] || { status: 'available' };
     const d = districtOf(pl.city, pl.district);
-    let h = `<div class="ph"><div class="pt">${d.name}</div><div class="psub">${d.area}, ${CITIES[pl.city].name}</div></div>`;
+    let h = `<button class="shx" data-act="sheet">✕</button><div class="ph"><div class="pt">${d.name}</div><div class="psub">${d.area}, ${CITIES[pl.city].name}</div></div>`;
     h += `<div class="dinfo"><div>💰 Harga pasar Standard <b>${fmtS(refADR(d))}</b>/malam</div><div>📊 Okupansi pasar ±<b>${pct(d.baseOcc)}</b></div><div>🌏 Tamu asing ±<b>${pct(d.foreign)}</b></div><div>🏷️ ${esc(d.tags)}</div></div>`;
     if (st.status === 'available') {
       const lease = pl.size === 'L' ? d.leaseL : d.leaseS;
@@ -182,7 +203,7 @@ const UI = {
       const free = genCityMap(S.city).plots.filter(p => p.district === d.id && (S.plots[p.id] || {}).status === 'available').length;
       h += `<div class="drow"><div><b>${d.name}</b><div class="note">${esc(d.tags)}</div></div><div class="dr">${fmtS(refADR(d))}<small>okupansi ${pct(d.baseOcc)} · ${free} lahan</small></div></div>`;
     }
-    h += '<div class="note" style="margin-top:10px">Klik kavling di peta untuk menyewa lahan, mengelola properti, atau melihat peluang akuisisi (ikon <b style="color:#2980B9">$</b>). Scroll untuk zoom, seret untuk menggeser.</div>';
+    h += '<div class="note" style="margin-top:10px">Ketuk kavling di peta untuk menyewa lahan, mengelola properti, atau melihat peluang akuisisi (ikon <b style="color:#2980B9">$</b>). Cubit/scroll untuk zoom, seret untuk menggeser.</div>';
     return h;
   },
 
@@ -192,12 +213,22 @@ const UI = {
     const res = r => { if (r && r.ok === false && r.msg) this.toast('⚠️ ' + r.msg); this.refreshAll(); };
     switch (a) {
       case 'speed': Game.setSpeed(+ds.v); break;
-      case 'city': S.city = ds.c; MapView.selected = null; MapView.cam.zoom = 1; MapView.clampCam(); this.selectPlot(null); this.refreshAll(); break;
+      case 'sheet': this.sheet(null); break;
+      case 'mentor': el.classList.toggle('min'); break;
+      case 'bnav': {
+        const v = ds.v;
+        if (v === 'peta') this.sheet(null);
+        else if (v === 'learn') { this.sheet(null); this.openModal({ kind: 'learn', tab: 'mentor' }); }
+        else { this.sheet(this.sheetName === v ? null : v); if (v === 'biz') this.renderTop(); if (v === 'log') this.renderLog(); }
+        break;
+      }
+      case 'city': S.city = ds.c; MapView.selected = null; MapView.cam.zoom = 1; MapView.clampCam(); this.selectPlot(null); this.sheet(null); this.refreshAll(); break;
       case 'openProp': {
         const pp = P(ds.p); if (!pp) return;
         if (pp.city !== S.city) { S.city = pp.city; }
-        MapView.focusPlot(pp.plotId); this.selectPlot(pp.plotId);
-        this.openModal({ kind: 'prop', pid: pp.id, tab: ds.tab || 'ringkasan' });
+        MapView.focusPlot(pp.plotId); this.selectPlot(pp.plotId, true);
+        this.sheet(null);
+        this.openModal({ kind: 'prop', pid: pp.id, tab: ds.tab || (pp.type === 'wahana' ? 'ringkasan' : 'villa') });
         break;
       }
       case 'focus': { const pp = P(ds.p); if (pp) { S.city = pp.city; MapView.focusPlot(pp.plotId); this.selectPlot(pp.plotId); this.closeModal(); } break; }
@@ -206,7 +237,7 @@ const UI = {
       case 'lease': {
         const name = ($('#bname') || {}).value || 'Loonars Villa';
         const r = leaseAndBuild(ds.plot, ds.type, name.trim() || 'Loonars Villa');
-        if (r.ok) { this.toast('🏗️ Pembangunan dimulai!'); this.openModal({ kind: 'prop', pid: r.p.id, tab: r.p.type === 'wahana' ? 'wahana' : 'kamar' }); }
+        if (r.ok) { this.toast('🏗️ Pembangunan dimulai!'); this.sheet(null); this.openModal({ kind: 'prop', pid: r.p.id, tab: r.p.type === 'wahana' ? 'wahana' : 'kamar' }); }
         res(r); break;
       }
       case 'addRoom': res(addRoom(p, ds.type)); break;
@@ -219,10 +250,10 @@ const UI = {
       case 'co': { const r = manualCheckOut(p, +ds.b); if (r.ok) this.toast('👋 Check-out — kamar jadi VD'); res(r); break; }
       case 'clean': { const r = manualClean(p, ds.no); if (r.ok) this.toast('🧹 Kamar ' + ds.no + ' bersih (VC)'); res(r); break; }
       case 'dec': { const d = S.decisions.find(x => x.id === ds.id); if (d) resolveDecision(d, +ds.i, false); this.refreshAll(); break; }
-      case 'openCompany': this.openModal({ kind: 'company', tab: ds.tab || 'ringkasan' }); break;
-      case 'openFunding': this.openModal({ kind: 'funding', tab: ds.tab || 'investor' }); break;
-      case 'openAcq': this.openModal({ kind: 'acq' }); break;
-      case 'openCities': this.openModal({ kind: 'cities' }); break;
+      case 'openCompany': this.sheet(null); this.openModal({ kind: 'company', tab: ds.tab || 'ringkasan' }); break;
+      case 'openFunding': this.sheet(null); this.openModal({ kind: 'funding', tab: ds.tab || 'investor' }); break;
+      case 'openAcq': this.sheet(null); this.openModal({ kind: 'acq' }); break;
+      case 'openCities': this.sheet(null); this.openModal({ kind: 'cities' }); break;
       case 'openLearn': this.openModal({ kind: 'learn', tab: ds.tab || 'mentor' }); break;
       case 'openMenu': this.openModal({ kind: 'menu' }); break;
       case 'pitch': {
@@ -277,6 +308,10 @@ const UI = {
     const m = this.modal;
     if (!m) return;
     const body = $('#mbody');
+    if (m.kind === 'prop' && m.tab === 'villa') {
+      const cv = $('#scene'), p = P(m.pid);
+      if (cv && p && cv.dataset.pid === p.id) { const vi = $('#villa-info'); if (vi) vi.innerHTML = villaInfo(p); return; }
+    }
     if (fromTick) {
       if (!['prop', 'company'].includes(m.kind)) return;
       if (body.contains(document.activeElement) && document.activeElement.matches('input,select')) return;
@@ -302,6 +337,7 @@ const UI = {
     $('#mtabs').innerHTML = tabs.map(([k, l]) => `<button class="tab ${m.tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}">${l}</button>`).join('');
     $('#mtabs').style.display = tabs.length ? 'flex' : 'none';
     body.innerHTML = html;
+    if (m.kind === 'prop' && m.tab === 'villa' && $('#scene')) Scene.attach($('#scene'), m.pid);
     if (fromTick) body.scrollTop = st;
     else if (!this._keepScroll) body.scrollTop = 0;
   },
@@ -354,7 +390,7 @@ function acqCard(T) {
 
 function propTabs(p) {
   if (p.type === 'wahana') return [['ringkasan', 'Ringkasan'], ['wahana', 'Wahana & tiket'], ['staf', 'Staf'], ['tamu', 'Ulasan'], ['keuangan', 'Keuangan']];
-  const t = [['ringkasan', 'Ringkasan'], ['frontdesk', '🛎️ Front Desk'], ['hk', '🧹 Housekeeping'], ['kamar', 'Kamar & Fasilitas'], ['harga', 'Harga & OTA'], ['staf', 'Staf'], ['tamu', 'Tamu & Ulasan'], ['keuangan', 'Keuangan']];
+  const t = [['villa', '🏡 Villa'], ['ringkasan', '📊 Ringkasan'], ['frontdesk', '🛎️ Front Desk'], ['hk', '🧹 Housekeeping'], ['kamar', 'Kamar & Fasilitas'], ['harga', 'Harga & OTA'], ['staf', 'Staf'], ['tamu', 'Tamu & Ulasan'], ['keuangan', 'Keuangan']];
   if (p.mode === 'operator') t.push(['kontrak', 'Kontrak Pemilik']); else t.push(['investor', 'Investor Unit']);
   return t;
 }
@@ -371,6 +407,7 @@ function renderPropTab(p, tab) {
     case 'investor': return tabInvestor(p);
     case 'kontrak': return tabKontrak(p);
     case 'wahana': return tabWahana(p);
+    case 'villa': return tabVilla(p);
     default: return tabRingkasan(p);
   }
 }

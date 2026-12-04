@@ -13,6 +13,12 @@ Mekanik permainan mengikuti model bisnis Loonars Private Living (repo `villa`):
 - **Pendanaan.** Investor saham (term sheet, valuasi, dilusi), pinjaman bank, dan penjualan unit ke investor.
 - **Ekspansi.** Akuisisi (beli atau jadi operator), ekspansi kota (Bandung, Malang–Batu, Bali, Labuan Bajo), resort, dan wahana bermain.
 
+## Tampilan
+
+- **Gaya kasual.** Panel krem bergaris tebal, tombol empuk, karakter chibi, awan dan pejalan kaki di peta.
+- **Tab 🏡 Villa.** Potongan bangunan villa yang hidup: tamu datang membawa koper dan pulang, housekeeping menyapu kamar kotor, resepsionis (atau kamu sendiri) di lobby. Ketuk tamu yang antre untuk check-in, ikon 🧹 untuk membersihkan, ikon 🧳 untuk check-out, dan petak "+" untuk membangun kamar.
+- **HP.** Di layar ≤ 820px peta tampil penuh, dengan menu bawah (Peta, Properti, Bisnis, Kabar, Belajar, Menu). Panel lain muncul sebagai lembar dari bawah. Peta bisa dicubit untuk zoom, dan modal tampil layar penuh.
+
 ## Menjalankan
 
 Game ini berupa situs statis tanpa build step. Buka `index.html` lewat web server apa saja, misalnya:
@@ -31,6 +37,7 @@ Setelah itu buka http://localhost:8000. Untuk Vercel, `vercel.json` sudah menunj
 | `js/util.js` | Format rupiah, tanggal (Lebaran, weekend), acak |
 | `js/world.js` | Pembuatan peta kota, state awal, simpan/muat (localStorage) |
 | `js/sim.js` | Simulasi harian: demand, booking, front desk, HK, ulasan, laporan bulanan, pendanaan, event |
-| `js/map.js` | Peta kota bergaya city-builder (canvas) |
+| `js/map.js` | Peta kota bergaya city-builder (canvas), pinch zoom |
+| `js/scene.js` | Scene villa animasi (karakter chibi, interaksi ketuk) |
 | `js/ui.js` | Panel, modal manajemen, keputusan, mentor |
 | `js/main.js` | Loop permainan & kecepatan waktu |

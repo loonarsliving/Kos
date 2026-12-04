@@ -21,9 +21,26 @@ const MapView = {
     canvas.addEventListener('mouseleave', () => { this.hover = null; UI.hideTip(); });
     canvas.addEventListener('wheel', e => { e.preventDefault(); this.zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
     // sentuh
-    canvas.addEventListener('touchstart', e => { const t = e.touches[0]; this.drag = { x: t.clientX, y: t.clientY, cx: this.cam.cx, cy: this.cam.cy, moved: false }; }, { passive: true });
-    canvas.addEventListener('touchmove', e => { const t = e.touches[0]; this.dragTo(t.clientX, t.clientY); }, { passive: true });
-    canvas.addEventListener('touchend', e => { if (this.drag && !this.drag.moved) { const t = e.changedTouches[0]; this.onClick({ clientX: t.clientX, clientY: t.clientY }); } this.drag = null; });
+    const dist = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    canvas.addEventListener('touchstart', e => {
+      e.preventDefault();
+      if (e.touches.length >= 2) { this.pinch = { d: dist(e), z: this.cam.zoom }; if (this.drag) this.drag.moved = true; return; }
+      const t = e.touches[0]; this.drag = { x: t.clientX, y: t.clientY, cx: this.cam.cx, cy: this.cam.cy, moved: false };
+    }, { passive: false });
+    canvas.addEventListener('touchmove', e => {
+      e.preventDefault();
+      if (e.touches.length >= 2 && this.pinch) { this.cam.zoom = clamp(this.pinch.z * dist(e) / this.pinch.d, 1, 3.5); this.clampCam(); return; }
+      if (this.pinch) return;
+      const t = e.touches[0]; this.dragTo(t.clientX, t.clientY);
+    }, { passive: false });
+    canvas.addEventListener('touchend', e => {
+      if (e.touches.length === 0) {
+        if (this.drag && !this.drag.moved && !this.pinch) { const t = e.changedTouches[0]; this.onClick({ clientX: t.clientX, clientY: t.clientY }); }
+        this.drag = null; this.pinch = null;
+      } else if (e.touches.length === 1 && this.pinch) {
+        const t = e.touches[0]; this.drag = { x: t.clientX, y: t.clientY, cx: this.cam.cx, cy: this.cam.cy, moved: true };
+      }
+    });
   },
   resize() {
     const r = this.canvas.parentElement.getBoundingClientRect();
@@ -34,7 +51,7 @@ const MapView = {
     this.canvas.style.width = r.width + 'px';
     this.canvas.style.height = r.height + 'px';
   },
-  scale() { return Math.min(this.cw / (GRID_W * TS), this.ch / (GRID_H * TS)) * this.cam.zoom; },
+  scale() { const a = this.cw / (GRID_W * TS), b = this.ch / (GRID_H * TS); return (this.ch > this.cw ? Math.max(a, b) * 0.62 : Math.min(a, b)) * this.cam.zoom; },
   toWorld(sx, sy) { const s = this.scale(); return { x: (sx - this.cw / 2) / s + this.cam.cx, y: (sy - this.ch / 2) / s + this.cam.cy }; },
   zoomBy(f) { this.cam.zoom = clamp(this.cam.zoom * f, 1, 3.5); this.clampCam(); },
   clampCam() {
@@ -102,8 +119,15 @@ const MapView = {
     for (let y = 0; y < GRID_H; y++) for (let x = 0; x < GRID_W; x++) if (m.t[y][x] === 'R') roads.push([x, y]);
     for (let i = 0; i < Math.min(18, roads.length / 6); i++) {
       const [x, y] = roads[Math.floor(Math.random() * roads.length)];
-      this.cars.push({ x, y, px: x, py: y, nx: x, ny: y, prog: 1, sp: 0.01 + Math.random() * 0.015, col: pick(['#E74C3C', '#F1C40F', '#ECF0F1', '#3498DB', '#2C3E50', '#E67E22']) });
+      this.cars.push({ x, y, px: x, py: y, nx: x, ny: y, prog: 1, sp: 0.01 + Math.random() * 0.015, col: pick(['#FF6B5E', '#FFC23D', '#FFFFFF', '#4DB2F0', '#A77BE0', '#FF9F43', '#5DBB4A']) });
     }
+    this.peds = [];
+    for (let i = 0; i < Math.min(26, roads.length / 4); i++) {
+      const [x, y] = roads[Math.floor(Math.random() * roads.length)];
+      this.peds.push({ x, y, px: x, py: y, nx: x, ny: y, prog: 1, sp: 0.003 + Math.random() * 0.003, side: Math.random() < 0.5 ? -1 : 1, col: pick(SHIRT), skin: pick(SKIN) });
+    }
+    this.clouds = [];
+    for (let i = 0; i < 6; i++) this.clouds.push({ x: Math.random() * GRID_W * TS, y: Math.random() * GRID_H * TS, s: 0.8 + Math.random() * 0.9, v: 4 + Math.random() * 5 });
     return c;
   },
 
@@ -112,7 +136,7 @@ const MapView = {
     this.t = now;
     const g = this.ctx, s = this.scale();
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = '#1d3a52';
+    g.fillStyle = '#6FC0E8';
     g.fillRect(0, 0, this.canvas.width, this.canvas.height);
     const ox = this.cw / 2 - this.cam.cx * s, oy = this.ch / 2 - this.cam.cy * s;
     g.setTransform(s * this.dpr, 0, 0, s * this.dpr, ox * this.dpr, oy * this.dpr);
@@ -120,12 +144,14 @@ const MapView = {
     g.drawImage(this.getTerrain(S.city), 0, 0);
     const m = genCityMap(S.city);
     this.drawCars(g, m);
+    this.drawPeds(g, m, now);
     // asap gunung
     for (const lm of CITIES[S.city].landmarks) if (lm.kind === 'volcano') drawSmoke(g, lm, now);
     // kavling
     for (const pl of m.plots) drawPlot(g, pl, now, pl.id === this.hover, pl.id === this.selected);
     // label distrik
     for (const d of CITIES[S.city].districts) drawDistrictLabel(g, d, s);
+    this.drawClouds(g, now);
     // teks melayang
     const keep = [];
     for (const f of this.floats) {
@@ -133,9 +159,9 @@ const MapView = {
       if (age > 1) continue;
       keep.push(f);
       g.globalAlpha = 1 - age;
-      g.font = 'bold 11px Inter, sans-serif';
+      g.font = '800 12px "Baloo 2", Nunito, sans-serif';
       g.textAlign = 'center';
-      g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.6)';
+      g.lineWidth = 3.5; g.strokeStyle = '#4A3426';
       g.strokeText(f.text, f.x, f.y - age * 30);
       g.fillStyle = f.color; g.fillText(f.text, f.x, f.y - age * 30);
       g.globalAlpha = 1;
@@ -156,8 +182,44 @@ const MapView = {
       const x = (c.px + (c.nx - c.px) * c.prog) * TS + TS / 2, y = (c.py + (c.ny - c.py) * c.prog) * TS + TS / 2;
       const horiz = c.nx !== c.px;
       const off = horiz ? (c.nx > c.px ? 4 : -4) : (c.ny > c.py ? -4 : 4);
-      g.fillStyle = c.col;
-      if (horiz) g.fillRect(x - 5, y + off - 2.5, 10, 5); else g.fillRect(x + off - 2.5, y - 5, 5, 10);
+      g.fillStyle = c.col; g.strokeStyle = '#4A3426'; g.lineWidth = 1;
+      if (horiz) { rr(g, x - 5.5, y + off - 3, 11, 6, 2.5); g.fill(); g.stroke(); g.fillStyle = '#BFE8FA'; g.fillRect(x + (c.nx > c.px ? 1 : -4), y + off - 2, 3, 4); }
+      else { rr(g, x + off - 3, y - 5.5, 6, 11, 2.5); g.fill(); g.stroke(); g.fillStyle = '#BFE8FA'; g.fillRect(x + off - 2, y + (c.ny > c.py ? 1 : -4), 4, 3); }
+    }
+  },
+  drawPeds(g, m, now) {
+    if (!this.peds) return;
+    for (const c of this.peds) {
+      c.prog += c.sp;
+      if (c.prog >= 1) {
+        c.px = c.nx; c.py = c.ny; c.prog = 0;
+        const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [c.px + dx, c.py + dy])
+          .filter(([x, y]) => x >= 0 && y >= 0 && x < GRID_W && y < GRID_H && m.t[y][x] === 'R' && !(x === c.x && y === c.y));
+        c.x = c.px; c.y = c.py;
+        const n = nb.length ? pick(nb) : [c.x, c.y];
+        c.nx = n[0]; c.ny = n[1];
+      }
+      const horiz = c.nx !== c.px;
+      const x = (c.px + (c.nx - c.px) * c.prog) * TS + TS / 2 + (horiz ? 0 : c.side * 12.5);
+      const y = (c.py + (c.ny - c.py) * c.prog) * TS + TS / 2 + (horiz ? c.side * 12.5 : 0);
+      const b = Math.abs(Math.sin(now / 120 + c.sp * 1e4)) * 0.8;
+      g.fillStyle = 'rgba(0,0,0,.15)'; g.beginPath(); g.ellipse(x, y + 2, 2, 0.8, 0, 0, 7); g.fill();
+      g.strokeStyle = '#4A3426'; g.lineWidth = 0.6;
+      g.fillStyle = c.col; rr(g, x - 1.5, y - 3 - b, 3, 3.2, 1); g.fill(); g.stroke();
+      g.fillStyle = c.skin; g.beginPath(); g.arc(x, y - 4.6 - b, 1.6, 0, 7); g.fill(); g.stroke();
+    }
+  },
+  drawClouds(g, now) {
+    if (!this.clouds) return;
+    const dt = Math.min(0.1, (now - (this._ct || now)) / 1000); this._ct = now;
+    const W = GRID_W * TS;
+    for (const c of this.clouds) {
+      c.x += c.v * dt; if (c.x > W + 80) { c.x = -80; c.y = Math.random() * GRID_H * TS; }
+      const s = c.s;
+      g.fillStyle = 'rgba(40,60,40,.08)';
+      g.beginPath(); g.ellipse(c.x + 20 * s, c.y + 34 * s, 26 * s, 9 * s, 0, 0, 7); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.78)';
+      g.beginPath(); g.arc(c.x, c.y + 8 * s, 10 * s, 0, 7); g.arc(c.x + 13 * s, c.y + 2 * s, 14 * s, 0, 7); g.arc(c.x + 29 * s, c.y + 8 * s, 10 * s, 0, 7); g.rect(c.x, c.y + 6 * s, 29 * s, 12 * s); g.fill();
     }
   },
 };
@@ -278,7 +340,7 @@ function drawLandmark(g, lm) {
     g.fillStyle = '#ECF0F1'; g.fillRect(X + TS, Y + 6, 12, 2); g.fillRect(X + TS + 4, Y + 2, 3, 10);
   }
   if (lm.kind !== 'tea') {
-    g.font = '600 9px Inter, sans-serif'; g.textAlign = 'center';
+    g.font = '600 9px Nunito, sans-serif'; g.textAlign = 'center';
     g.fillStyle = 'rgba(0,0,0,.55)'; const w = g.measureText(lm.name).width + 8;
     const ly = lm.kind === 'volcano' ? Y + 3 * TS - 6 : Y + 40;
     g.fillRect(X + TS / 2 - w / 2, ly - 9, w, 12);
@@ -298,12 +360,13 @@ function drawDistrictLabel(g, d, s) {
   const [x, y] = d.rect;
   const X = x * TS + 2, Y = y * TS - 2;
   const owned = S.props.some(p => p.district === d.id && p.city === S.city);
-  g.font = `700 ${clamp(11 / Math.max(0.6, s), 9, 14)}px Inter, sans-serif`; g.textAlign = 'left';
-  const t = d.name.toUpperCase();
-  const w = g.measureText(t).width + 10;
-  g.fillStyle = owned ? 'rgba(196,160,92,.92)' : 'rgba(15,26,16,.72)';
-  g.beginPath(); g.roundRect ? g.roundRect(X, Y - 13, w, 16, 4) : g.rect(X, Y - 13, w, 16); g.fill();
-  g.fillStyle = '#FFF'; g.fillText(t, X + 5, Y - 1);
+  const fs = clamp(11 / Math.max(0.6, s), 9, 14);
+  g.font = `800 ${fs}px Nunito, sans-serif`; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  const t = (owned ? '🏡 ' : '') + d.name;
+  const w = g.measureText(t).width + 14, h = fs + 7;
+  g.fillStyle = owned ? '#FFC23D' : 'rgba(255,251,240,.95)'; g.strokeStyle = '#4A3426'; g.lineWidth = 1.6;
+  rr(g, X, Y - h + 3, w, h, h / 2); g.fill(); g.stroke();
+  g.fillStyle = '#4A3426'; g.fillText(t, X + 7, Y - 1.5);
 }
 
 // ------------------------------------------------------------------
@@ -314,16 +377,17 @@ function drawPlot(g, pl, now, hover, sel) {
   const X = pl.x * TS, Y = pl.y * TS, W = pl.n * TS;
   const p = st.propId ? P(st.propId) : null;
   if (st.status === 'available') {
-    g.fillStyle = '#C8AE7D'; g.fillRect(X + 2, Y + 2, W - 4, W - 4);
-    g.fillStyle = 'rgba(0,0,0,.06)';
+    g.fillStyle = '#E8CF98'; rr(g, X + 2, Y + 2, W - 4, W - 4, 6); g.fill();
+    g.fillStyle = 'rgba(120,80,30,.08)';
     for (let i = 6; i < W - 4; i += 8) g.fillRect(X + 4, Y + i, W - 8, 2);
-    g.setLineDash([4, 3]); g.strokeStyle = '#FFF'; g.lineWidth = 1.5; g.strokeRect(X + 2, Y + 2, W - 4, W - 4); g.setLineDash([]);
+    const pulse = 0.55 + Math.sin(now / 500 + pl.x) * 0.45;
+    g.setLineDash([4, 3]); g.strokeStyle = `rgba(255,255,255,${pulse})`; g.lineWidth = 2; rr(g, X + 2, Y + 2, W - 4, W - 4, 6); g.stroke(); g.setLineDash([]);
     // papan disewakan
     g.fillStyle = '#6E4B2A'; g.fillRect(X + W / 2 - 1, Y + W / 2 - 2, 2, 12);
     g.fillStyle = '#FDFEFE'; g.fillRect(X + W / 2 - 11, Y + W / 2 - 12, 22, 11);
     g.fillStyle = '#C0392B'; g.fillRect(X + W / 2 - 11, Y + W / 2 - 12, 22, 3);
-    g.fillStyle = '#C0392B'; g.font = 'bold 5px Inter, sans-serif'; g.textAlign = 'center'; g.fillText('SEWA', X + W / 2, Y + W / 2 - 3);
-    if (pl.size === 'L') { g.fillStyle = '#0F1A10'; g.font = 'bold 7px Inter'; g.fillText('LAHAN BESAR', X + W / 2, Y + W - 8); }
+    g.fillStyle = '#C0392B'; g.font = 'bold 5px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText('SEWA', X + W / 2, Y + W / 2 - 3);
+    if (pl.size === 'L') { g.fillStyle = '#4A3426'; g.font = '900 7px Nunito'; g.fillText('LAHAN BESAR', X + W / 2, Y + W - 8); }
   } else if (st.status === 'thirdparty') {
     const T = S.acq.find(a => a.plotId === pl.id);
     drawOldBuilding(g, X, Y, W, T);
@@ -334,30 +398,33 @@ function drawPlot(g, pl, now, hover, sel) {
     else if (p.type === 'hotel') drawHotel(g, X, Y, W, p, true);
     else drawVilla(g, X, Y, W, p, now);
     // nama
-    g.font = '600 8px Inter, sans-serif'; g.textAlign = 'center';
+    g.font = '800 8px Nunito, sans-serif'; g.textAlign = 'center';
     const nm = p.name.length > 22 ? p.name.slice(0, 21) + '…' : p.name;
-    const tw = g.measureText(nm).width + 8;
-    g.fillStyle = p.mode === 'operator' ? 'rgba(52,73,94,.9)' : 'rgba(15,26,16,.85)';
-    g.fillRect(X + W / 2 - tw / 2, Y + W - 1, tw, 11);
-    g.fillStyle = '#F7E7C4'; g.fillText(nm, X + W / 2, Y + W + 7);
+    const tw = g.measureText(nm).width + 10;
+    g.fillStyle = p.mode === 'operator' ? '#DDF1FD' : '#FFF9EC'; g.strokeStyle = '#4A3426'; g.lineWidth = 1.2;
+    rr(g, X + W / 2 - tw / 2, Y + W - 3, tw, 12, 6); g.fill(); g.stroke();
+    g.fillStyle = '#4A3426'; g.fillText(nm, X + W / 2, Y + W + 6);
     // indikator masalah
     const issues = S.decisions.filter(d => d.propId === p.id).length;
     if (issues) {
       const b = Math.sin(now / 200) * 2;
-      g.fillStyle = '#E74C3C'; g.beginPath(); g.arc(X + W - 4, Y + 4 + b, 7, 0, 7); g.fill();
-      g.fillStyle = '#FFF'; g.font = 'bold 9px Inter'; g.fillText('!', X + W - 4, Y + 7.5 + b);
+      g.fillStyle = '#FF6B5E'; g.strokeStyle = '#4A3426'; g.lineWidth = 1.5; g.beginPath(); g.arc(X + W - 4, Y + 4 + b, 7, 0, 7); g.fill(); g.stroke();
+      g.fillStyle = '#FFF'; g.font = '900 10px Nunito'; g.fillText('!', X + W - 4, Y + 7.5 + b);
     }
   }
   if (hover || sel) {
-    g.strokeStyle = sel ? '#F4D03F' : 'rgba(255,255,255,.9)'; g.lineWidth = sel ? 2.5 : 1.5;
-    g.strokeRect(X + 1, Y + 1, W - 2, W - 2);
+    const pulse = sel ? 1 + Math.sin(now / 180) * 0.8 : 0;
+    g.strokeStyle = sel ? '#FFC23D' : 'rgba(255,255,255,.95)'; g.lineWidth = sel ? 3 + pulse : 2;
+    rr(g, X, Y, W, W, 6); g.stroke();
+    if (sel) { g.strokeStyle = '#4A3426'; g.lineWidth = 1; rr(g, X - 2 - pulse / 2, Y - 2 - pulse / 2, W + 4 + pulse, W + 4 + pulse, 8); g.stroke(); }
   }
 }
 function drawJoglo(g, x, y, w, h, roof, wall) {
-  g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(x + 2, y + 3, w, h);
-  g.fillStyle = wall; g.fillRect(x, y + h * 0.35, w, h * 0.65);
+  g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(x + 2, y + 3, w, h);
+  g.strokeStyle = '#4A3426'; g.lineWidth = 0.9; g.lineJoin = 'round';
+  g.fillStyle = wall; g.fillRect(x, y + h * 0.35, w, h * 0.65); g.strokeRect(x, y + h * 0.35, w, h * 0.65);
   g.fillStyle = roof;
-  g.beginPath(); g.moveTo(x - 1.5, y + h * 0.5); g.lineTo(x + w * 0.25, y + h * 0.12); g.lineTo(x + w * 0.75, y + h * 0.12); g.lineTo(x + w + 1.5, y + h * 0.5); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(x - 1.5, y + h * 0.5); g.lineTo(x + w * 0.25, y + h * 0.12); g.lineTo(x + w * 0.75, y + h * 0.12); g.lineTo(x + w + 1.5, y + h * 0.5); g.closePath(); g.fill(); g.stroke();
   g.fillStyle = shade(roof, 1.35); g.fillRect(x + w * 0.25, y + h * 0.05, w * 0.5, h * 0.12);
   g.fillStyle = '#5D4037'; g.fillRect(x + w / 2 - 1.5, y + h * 0.72, 3, h * 0.28);
 }
@@ -368,10 +435,10 @@ function drawScaffold(g, x, y, w, h) {
   g.beginPath(); g.moveTo(x, y + h * 0.3); g.lineTo(x + w, y + h); g.moveTo(x + w, y + h * 0.3); g.lineTo(x, y + h); g.stroke();
 }
 function drawVilla(g, X, Y, W, p, now) {
-  g.fillStyle = '#7DB063'; g.fillRect(X + 2, Y + 2, W - 4, W - 4);
-  g.strokeStyle = '#EADBC0'; g.lineWidth = 2; g.strokeRect(X + 3, Y + 3, W - 6, W - 6);
+  g.fillStyle = '#7DCB5E'; g.strokeStyle = '#4A3426'; g.lineWidth = 1.5; rr(g, X + 2, Y + 2, W - 4, W - 4, 6); g.fill(); g.stroke();
+  g.strokeStyle = '#FFF4DE'; g.lineWidth = 1.5; g.setLineDash([3, 2]); rr(g, X + 4, Y + 4, W - 8, W - 8, 4); g.stroke(); g.setLineDash([]);
   // lobby
-  drawJoglo(g, X + 5, Y + 5, 20, 16, '#4E342E', '#F4ECD8');
+  drawJoglo(g, X + 5, Y + 5, 20, 16, '#C0573E', '#FFF4DE');
   const n = p.rooms.length;
   const cols = W > 70 ? 5 : 4;
   const cw = W > 70 ? 15 : 12, chh = 11;
@@ -381,16 +448,16 @@ function drawVilla(g, X, Y, W, p, now) {
     const cx = X + 5 + (slot % cols) * (cw + 2), cy = Y + 6 + Math.floor(slot / cols) * (chh + 3);
     if (cy + chh > Y + W - 4) break;
     if (r.st === 'BUILD') drawScaffold(g, cx, cy, cw - 1, chh);
-    else drawJoglo(g, cx, cy, cw - 1, chh, r.type === 'suite' ? '#7B241C' : r.type === 'deluxe' ? '#6D4C41' : '#5D4037', r.st === 'OC' ? '#FFF3C4' : r.st === 'VD' ? '#D7CCC8' : r.st === 'OOO' ? '#B0B0B0' : '#F7F1E3');
+    else drawJoglo(g, cx, cy, cw - 1, chh, r.type === 'suite' ? '#A77BE0' : r.type === 'deluxe' ? '#E07B5A' : '#D9774F', r.st === 'OC' ? '#FFE27A' : r.st === 'VD' ? '#E3CBB4' : r.st === 'OOO' ? '#B0B0B0' : '#FFFBF0');
     i++;
   }
-  if (p.facilities.pool) { g.fillStyle = '#3FA7D6'; g.fillRect(X + W - 22, Y + W - 16, 17, 10); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(X + W - 20, Y + W - 13 + Math.sin(now / 400), 8, 1); }
-  if (n === 0) { g.fillStyle = 'rgba(0,0,0,.5)'; g.font = '6px Inter'; g.textAlign = 'center'; g.fillText('belum ada kamar', X + W / 2, Y + W / 2 + 6); }
+  if (p.facilities.pool) { g.fillStyle = '#4FC3F7'; g.strokeStyle = '#4A3426'; g.lineWidth = 1; rr(g, X + W - 22, Y + W - 16, 17, 10, 3); g.fill(); g.stroke(); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(X + W - 20, Y + W - 13 + Math.sin(now / 400), 8, 1); }
+  if (n === 0) { g.fillStyle = 'rgba(0,0,0,.5)'; g.font = '700 6px Nunito'; g.textAlign = 'center'; g.fillText('belum ada kamar', X + W / 2, Y + W / 2 + 6); }
 }
 function drawResort(g, X, Y, W, p, now) {
-  g.fillStyle = '#6FAE5A'; g.fillRect(X + 2, Y + 2, W - 4, W - 4);
-  g.strokeStyle = '#EADBC0'; g.lineWidth = 2; g.strokeRect(X + 3, Y + 3, W - 6, W - 6);
-  drawJoglo(g, X + W / 2 - 18, Y + 5, 36, 22, '#3E2723', '#F4ECD8');
+  g.fillStyle = '#7DCB5E'; g.strokeStyle = '#4A3426'; g.lineWidth = 1.5; rr(g, X + 2, Y + 2, W - 4, W - 4, 8); g.fill(); g.stroke();
+  g.strokeStyle = '#FFF4DE'; g.lineWidth = 1.5; g.setLineDash([3, 2]); rr(g, X + 4, Y + 4, W - 8, W - 8, 6); g.stroke(); g.setLineDash([]);
+  drawJoglo(g, X + W / 2 - 18, Y + 5, 36, 22, '#C0573E', '#FFF4DE');
   g.fillStyle = '#35A2D8'; g.beginPath(); g.ellipse(X + W / 2, Y + W / 2 + 6, 18, 9, 0, 0, 7); g.fill();
   g.fillStyle = 'rgba(255,255,255,.45)'; g.fillRect(X + W / 2 - 8, Y + W / 2 + 4 + Math.sin(now / 500), 12, 1.2);
   let i = 0;
@@ -400,7 +467,7 @@ function drawResort(g, X, Y, W, p, now) {
   for (const r of p.rooms) {
     if (i >= spots.length) break;
     const [cx, cy] = spots[i++];
-    if (r.st === 'BUILD') drawScaffold(g, cx, cy, 10, 10); else drawJoglo(g, cx, cy, 10, 10, '#6D4C41', r.st === 'OC' ? '#FFF3C4' : '#F7F1E3');
+    if (r.st === 'BUILD') drawScaffold(g, cx, cy, 10, 10); else drawJoglo(g, cx, cy, 10, 10, '#D9774F', r.st === 'OC' ? '#FFE27A' : '#FFFBF0');
   }
   for (const [px, py] of [[X + 30, Y + 34], [X + W - 32, Y + 36]]) drawPalm(g, px, py, now);
 }
@@ -425,7 +492,7 @@ function drawOldBuilding(g, X, Y, W, T) {
   if (T) {
     g.fillStyle = T.status === 'nego' ? '#F39C12' : '#2980B9';
     g.beginPath(); g.arc(X + W - 6, Y + 6, 6, 0, 7); g.fill();
-    g.fillStyle = '#FFF'; g.font = 'bold 8px Inter'; g.textAlign = 'center'; g.fillText(T.status === 'nego' ? '…' : '$', X + W - 6, Y + 9);
+    g.fillStyle = '#FFF'; g.font = '900 8px Nunito'; g.textAlign = 'center'; g.fillText(T.status === 'nego' ? '…' : '$', X + W - 6, Y + 9);
   }
 }
 function drawConstruction(g, X, Y, W, p, now) {

@@ -311,6 +311,7 @@ function checkOut(p, b, manual) {
   if (!manual && staffCount(p, 'resepsionis') === 0) { b.serv += 0.4; b.servN += 1; }
   if (b.inv) return;
   const score = guestScore(p, b);
+  b.score = score;
   // ulasan
   if (chance(b.ch === 'direct' || b.ch === 'walkin' ? 0.35 : 0.58)) postReview(p, b, score);
   // tamu repeat
