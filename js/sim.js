@@ -35,7 +35,7 @@ function createProperty(o) {
   const T = PROP_TYPES[o.type];
   const p = {
     id: 'P' + (S.seq++), name: o.name, type: o.type, city: o.city, district: o.district, plotId: o.plotId, mode: o.mode || 'own',
-    created: S.day, openedDay: null, coreDaysLeft: T.coreDays, rooms: [], facilities: {}, staff: [], prices: {}, weekendPct: 20,
+    concept: o.concept || null, created: S.day, openedDay: null, coreDaysLeft: T.coreDays, rooms: [], facilities: {}, staff: [], prices: {}, weekendPct: 20,
     channels: { traveloka: false, tiket: false, agoda: false, booking: false, airbnb: false }, preferred: {}, channelManager: false,
     marketing: 0, bookings: [], bseq: 1, ledger: newLedger(monthKey(S.day)), reports: [], reviews: [], ratingSum: 0, ratingCount: 0,
     chRating: {}, investors: [], unitSale: { active: false, price: 250e6, guarantee: 3e6, months: 12 }, owner: null,
@@ -118,7 +118,7 @@ function priceMod(p, day) {
 function facilityFair(p) { let f = 0; for (const k in p.facilities) if (p.facilities[k] && FACILITIES[k]) f += FACILITIES[k].fair; return f; }
 function fairPrice(p, type) {
   const d = districtOf(p.city, p.district);
-  return refADR(d) * ROOM_TYPES[type].mult * PROP_TYPES[p.type].adrMult * (1 + facilityFair(p)) * (0.85 + 0.15 * avgCond(p));
+  return refADR(d) * ROOM_TYPES[type].mult * PROP_TYPES[p.type].adrMult * (p.concept === 'private' ? PRIVATE_POOL.fairMult : 1) * (1 + facilityFair(p)) * (0.85 + 0.15 * avgCond(p));
 }
 function priceFor(p, type, night) {
   const hs = seasonInfo(p.city, night).s >= 1.3 ? 1 + (p.seasonPct || 0) / 100 : 1;
@@ -339,7 +339,8 @@ function guestScore(p, b) {
     if ((F.needs === 'cook') && staffCount(p, 'cook') === 0) continue;
     fac += F.likes.includes(b.g.seg) || (F.foreign && b.g.foreign) ? F.sat : F.sat * 0.35;
   }
-  fac = Math.min(0.5, fac);
+  if (p.concept === 'private') fac += ['pasangan', 'keluarga'].includes(b.g.seg) ? PRIVATE_POOL.sat : PRIVATE_POOL.sat * 0.5;
+  fac = Math.min(0.6, fac);
   const room = p.rooms.find(x => x.no === b.room);
   const cond = room ? (room.cond - 0.8) * 1.4 : 0;
   const s = 3.15 + (clean - 0.7) * 2.0 + (serv - 0.7) * 1.5 + value + fac + cond + b.adj + gauss() * 0.32;
@@ -641,6 +642,7 @@ function fixedCosts(p, factor) {
   f.listrik = LOONARS.fixedMonthly[1].nominal * scale;
   f.cm = p.channelManager ? LOONARS.channelManagerFee : 0;
   f.fac = 0; for (const k in p.facilities) if (p.facilities[k] && FACILITIES[k]) f.fac += FACILITIES[k].monthly || 0;
+  f.fac += p.rooms.filter(r => r.pool && r.st !== 'BUILD').length * PRIVATE_POOL.monthly;
   f.mkt = p.marketing || 0;
   f.wahana = p.type === 'wahana' ? p.capex * 0.006 : 0;
   for (const k in f) f[k] = Math.round(f[k] * factor);
@@ -1001,13 +1003,13 @@ function loanMax(B, m) {
 // ---------------------------------------------------------------------
 function canAfford(n) { return S.cash >= n; }
 
-function leaseAndBuild(plotId, type, name) {
+function leaseAndBuild(plotId, type, name, concept) {
   const pl = plotById(plotId), d = districtOf(pl.city, pl.district), T = PROP_TYPES[type];
   const lease = pl.size === 'L' ? d.leaseL : d.leaseS;
   const total = lease + T.core;
   if (!canAfford(total)) return { ok: false, msg: `Kas tidak cukup. Butuh ${fmtS(total)}.` };
   addCash(-total);
-  const p = createProperty({ type, city: pl.city, district: pl.district, plotId, name, capex: T.core });
+  const p = createProperty({ type, city: pl.city, district: pl.district, plotId, name, capex: T.core, concept: type === 'villa' ? (concept || 'excellent') : null });
   S.plots[plotId] = { status: 'leased', leaseYearly: lease, leaseUntil: S.day + 365, propId: p.id };
   addLog(`📝 Sewa lahan ${d.name} ${fmtS(lease)}/tahun & mulai bangun ${T.name} “${name}” (${fmtS(T.core)}, ${T.coreDays} hari).`, 'gold', p.id);
   checkMilestones();
@@ -1017,12 +1019,13 @@ function leaseAndBuild(plotId, type, name) {
 function addRoom(p, type) {
   const T = PROP_TYPES[p.type], R = ROOM_TYPES[type];
   if (p.rooms.length >= T.maxRooms) return { ok: false, msg: `Maksimal ${T.maxRooms} kamar untuk ${T.name}.` };
-  if (!canAfford(R.build)) return { ok: false, msg: `Kas tidak cukup (${fmtS(R.build)}).` };
-  addCash(-R.build);
+  const cost = R.build + (p.concept === 'private' ? PRIVATE_POOL.build : 0);
+  if (!canAfford(cost)) return { ok: false, msg: `Kas tidak cukup (${fmtS(cost)}).` };
+  addCash(-cost);
   p.roomSeq[type] = (p.roomSeq[type] || 0) + 1;
   const no = R.prefix + p.roomSeq[type];
-  p.rooms.push({ no, type, st: 'BUILD', daysLeft: R.days, cond: 1, cost: R.build, bid: null, cleanQ: 0.95 });
-  addLog(`🧱 Mulai bangun kamar ${no} (${R.name}) di ${p.name}: ${fmtS(R.build)}, ${R.days} hari.`, 'info', p.id);
+  p.rooms.push({ no, type, st: 'BUILD', daysLeft: R.days, cond: 1, cost, bid: null, cleanQ: 0.95, pool: p.concept === 'private' });
+  addLog(`🧱 Mulai bangun kamar ${no} (${R.name}${p.concept === 'private' ? ' + private pool' : ''}) di ${p.name}: ${fmtS(cost)}, ${R.days} hari.`, 'info', p.id);
   return { ok: true };
 }
 function renovateRoom(p, r) {
@@ -1037,6 +1040,7 @@ function renovateRoom(p, r) {
 function buyFacility(p, key) {
   const F = FACILITIES[key];
   let cost = F.cost;
+  if (key === 'pool' && p.concept === 'private') return { ok: false, msg: 'Setiap kamar sudah punya private pool.' };
   if (key === 'pool' && p.type !== 'villa') cost *= 2;
   if (!canAfford(cost)) return { ok: false, msg: 'Kas tidak cukup' };
   addCash(-cost); p.capex += cost; p.facilities[key] = true;

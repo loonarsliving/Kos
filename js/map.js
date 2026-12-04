@@ -449,6 +449,7 @@ function drawVilla(g, X, Y, W, p, now) {
     if (cy + chh > Y + W - 4) break;
     if (r.st === 'BUILD') drawScaffold(g, cx, cy, cw - 1, chh);
     else drawJoglo(g, cx, cy, cw - 1, chh, r.type === 'suite' ? '#A77BE0' : r.type === 'deluxe' ? '#E07B5A' : '#D9774F', r.st === 'OC' ? '#FFE27A' : r.st === 'VD' ? '#E3CBB4' : r.st === 'OOO' ? '#B0B0B0' : '#FFFBF0');
+    if (r.pool && r.st !== 'BUILD') { g.fillStyle = '#4FC3F7'; g.strokeStyle = '#4A3426'; g.lineWidth = 0.6; g.fillRect(cx + 1, cy - 2, cw - 3, 3); g.strokeRect(cx + 1, cy - 2, cw - 3, 3); }
     i++;
   }
   if (p.facilities.pool) { g.fillStyle = '#4FC3F7'; g.strokeStyle = '#4A3426'; g.lineWidth = 1; rr(g, X + W - 22, Y + W - 16, 17, 10, 3); g.fill(); g.stroke(); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(X + W - 20, Y + W - 13 + Math.sin(now / 400), 8, 1); }

@@ -11,12 +11,13 @@ Mekanik permainan mengikuti model bisnis Loonars Private Living (repo `villa`):
 - **OTA.** Traveloka, tiket.com, Agoda, Booking.com dan Airbnb masing-masing punya komisi dan pasar sendiri. Channel manager diperlukan agar tidak terjadi overbooking.
 - **Tamu.** Tamu bisa komplain, memuji, menulis ulasan, dan melakukan repeat order lewat WhatsApp.
 - **Pendanaan.** Investor saham (term sheet, valuasi, dilusi), pinjaman bank, dan penjualan unit ke investor.
+- **Konsep villa.** Villa pertama adalah *Loonars Private Living*, dengan private pool di tiap kamar. Kolam pribadi menambah biaya bangun Rp 60 jt dan perawatan Rp 400 rb per kamar per bulan, tapi harga wajarnya ×1,4. Villa berikutnya boleh memilih Private Living atau *Excellent Living* (kolam komunal).
 - **Ekspansi.** Akuisisi (beli atau jadi operator), ekspansi kota (Bandung, Malang–Batu, Bali, Labuan Bajo), resort, dan wahana bermain.
 
 ## Tampilan
 
 - **Gaya kasual.** Panel krem bergaris tebal, tombol empuk, karakter chibi, awan dan pejalan kaki di peta.
-- **Tab 🏡 Villa.** Potongan bangunan villa yang hidup: tamu datang membawa koper dan pulang, housekeeping menyapu kamar kotor, resepsionis (atau kamu sendiri) di lobby. Ketuk tamu yang antre untuk check-in, ikon 🧹 untuk membersihkan, ikon 🧳 untuk check-out, dan petak "+" untuk membangun kamar.
+- **Tab 🏡 Villa.** Kompleks villa bergaya game farming retro (piksel tampak atas): tiap kamar berupa pondok, lengkap dengan private pool, jalan tanah, dan pagar kayu. Isinya hidup: tamu datang membawa koper dan pulang, housekeeping menyapu kamar kotor, resepsionis (atau kamu sendiri) di lobby. Ketuk tamu yang antre untuk check-in, ikon 🧹 untuk membersihkan, ikon 🧳 untuk check-out, dan petak "+" untuk membangun kamar.
 - **HP.** Di layar ≤ 820px peta tampil penuh, dengan menu bawah (Peta, Properti, Bisnis, Kabar, Belajar, Menu). Panel lain muncul sebagai lembar dari bawah. Peta bisa dicubit untuk zoom, dan modal tampil layar penuh.
 
 ## Menjalankan

@@ -47,6 +47,14 @@ const OTA_KEYS = ['traveloka', 'tiket', 'agoda', 'booking', 'airbnb'];
 const PREFERRED_PROGRAM = { extraComm: 3, boost: 0.25 }; // program "Preferred Partner": +3% komisi, +25% visibilitas
 
 // ---------- Tipe kamar ----------
+// Konsep villa Loonars (repo villa): Private Living = kolam renang pribadi
+// di tiap kamar; Excellent Living = kamar dengan kolam komunal.
+const VILLA_CONCEPTS = {
+  private:   { name: 'Private Living',   short: 'Private Pool', desc: 'Setiap kamar punya kolam renang pribadi (private pool). Harga jual jauh lebih tinggi, disukai pasangan & keluarga.', defName: 'Loonars Private Living' },
+  excellent: { name: 'Excellent Living', short: 'Kolam Komunal', desc: 'Kamar biasa, kolam renang dipakai bersama (bisa dipasang sebagai fasilitas). Modal per kamar lebih ringan.', defName: 'Loonars Excellent Living' },
+};
+const PRIVATE_POOL = { build: 60e6, monthly: 400000, fairMult: 1.4, sat: 0.22 };
+
 const ROOM_TYPES = {
   standard: { name: 'Standard',     build: 175e6, mult: 1.00, days: 20, prefix: 'A' },
   deluxe:   { name: 'Sawah View',   build: 225e6, mult: 1.35, days: 25, prefix: 'B' },

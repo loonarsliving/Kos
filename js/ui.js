@@ -174,16 +174,23 @@ const UI = {
     let h = `<button class="shx" data-act="sheet">✕</button><div class="ph"><div class="pt">${d.name}</div><div class="psub">${d.area}, ${CITIES[pl.city].name}</div></div>`;
     h += `<div class="dinfo"><div>💰 Harga pasar Standard <b>${fmtS(refADR(d))}</b>/malam</div><div>📊 Okupansi pasar ±<b>${pct(d.baseOcc)}</b></div><div>🌏 Tamu asing ±<b>${pct(d.foreign)}</b></div><div>🏷️ ${esc(d.tags)}</div></div>`;
     if (st.status === 'available') {
+      const firstVilla = !S.props.some(x => x.type === 'villa');
       const lease = pl.size === 'L' ? d.leaseL : d.leaseS;
       h += `<div class="box"><div class="bt">${pl.size === 'L' ? 'Lahan besar' : 'Lahan villa'} disewakan</div>
         <div class="row"><span>Sewa lahan</span><b>${fmtS(lease)}/tahun</b></div><div class="note">Dibayar per tahun di muka, naik 5% setiap perpanjangan.</div>
-        <label class="lbl">Nama properti</label><input id="bname" value="${pl.size === 'L' ? 'Loonars ' + d.name : 'Loonars Villa ' + d.name}" maxlength="40">`;
+        <label class="lbl">Nama properti</label><input id="bname" value="${firstVilla ? 'Loonars Private Living' : pl.size === 'L' ? 'Loonars ' + d.name : 'Loonars Villa ' + d.name}" maxlength="40">`;
       const opts = pl.size === 'L' ? ['villa', 'resort', 'wahana'] : ['villa'];
+      const cards = [];
       for (const type of opts) {
+        if (type === 'villa') for (const c of firstVilla ? ['private'] : ['private', 'excellent']) cards.push([type, c]);
+        else cards.push([type, '']);
+      }
+      for (const [type, concept] of cards) {
         const T = PROP_TYPES[type];
         const lock = buildLock(type);
-        h += `<div class="buildopt ${lock ? 'locked' : ''}"><div><b>${T.name}</b><div class="note">${T.desc}</div><div class="note">Bangunan inti ${fmtS(T.core)} · ${T.coreDays} hari${type === 'villa' ? ' (lobby, resepsionis, parkir)' : ''}</div>${lock ? `<div class="lockmsg">🔒 ${lock}</div>` : ''}</div>
-          <button class="btn" data-act="lease" data-plot="${id}" data-type="${type}" ${lock ? 'disabled' : ''}>Sewa & bangun<br><small>${fmtS(lease + T.core)}</small></button></div>`;
+        const C = concept ? VILLA_CONCEPTS[concept] : null;
+        h += `<div class="buildopt ${lock ? 'locked' : ''}"><div><b>${C ? (concept === 'private' ? '🏊 ' : '🏡 ') + 'Villa ' + C.name : T.name}</b><div class="note">${C ? C.desc : T.desc}</div>${concept === 'private' ? `<div class="note">Tiap kamar + kolam pribadi ${fmtS(PRIVATE_POOL.build)} · perawatan ${fmtS(PRIVATE_POOL.monthly)}/kamar/bulan · harga wajar ×${PRIVATE_POOL.fairMult}</div>` : ''}${firstVilla && concept ? '<div class="note">⭐ Villa pertama Loonars mengikuti konsep <b>Private Living</b>.</div>' : ''}<div class="note">Bangunan inti ${fmtS(T.core)} · ${T.coreDays} hari${type === 'villa' ? ' (lobby, resepsionis, parkir)' : ''}</div>${lock ? `<div class="lockmsg">🔒 ${lock}</div>` : ''}</div>
+          <button class="btn" data-act="lease" data-plot="${id}" data-type="${type}" data-concept="${concept}" ${lock ? 'disabled' : ''}>Sewa & bangun<br><small>${fmtS(lease + T.core)}</small></button></div>`;
       }
       h += '</div>';
     } else if (st.status === 'thirdparty') {
@@ -236,7 +243,7 @@ const UI = {
       case 'close': this.closeModal(); break;
       case 'lease': {
         const name = ($('#bname') || {}).value || 'Loonars Villa';
-        const r = leaseAndBuild(ds.plot, ds.type, name.trim() || 'Loonars Villa');
+        const r = leaseAndBuild(ds.plot, ds.type, name.trim() || 'Loonars Villa', ds.concept || null);
         if (r.ok) { this.toast('🏗️ Pembangunan dimulai!'); this.sheet(null); this.openModal({ kind: 'prop', pid: r.p.id, tab: r.p.type === 'wahana' ? 'wahana' : 'kamar' }); }
         res(r); break;
       }
@@ -501,7 +508,7 @@ function tabKamar(p) {
   let h = `<div class="sec-t">Bangun kamar (${p.rooms.length}/${T.maxRooms})</div><div class="cards3">`;
   for (const k in ROOM_TYPES) {
     const R = ROOM_TYPES[k];
-    h += `<div class="card"><div class="ct">${R.name}</div><div class="note">Biaya ${fmtS(R.build)} · ${R.days} hari</div><div class="note">Harga wajar ±${fmtS(fairPrice(p, k))}/malam</div><button class="btn sm" data-act="addRoom" data-type="${k}" ${p.rooms.length >= T.maxRooms ? 'disabled' : ''}>+ Bangun</button></div>`;
+    h += `<div class="card"><div class="ct">${R.name}${p.concept === 'private' ? ' <small>+ private pool</small>' : ''}</div><div class="note">Biaya ${fmtS(R.build + (p.concept === 'private' ? PRIVATE_POOL.build : 0))} · ${R.days} hari</div><div class="note">Harga wajar ±${fmtS(fairPrice(p, k))}/malam</div><button class="btn sm" data-act="addRoom" data-type="${k}" ${p.rooms.length >= T.maxRooms ? 'disabled' : ''}>+ Bangun</button></div>`;
   }
   h += '</div><div class="sec-t">Daftar kamar</div><table class="tbl"><tr><th>No</th><th>Tipe</th><th>Status</th><th>Kondisi</th><th>Pemilik unit</th><th></th></tr>';
   const owners = []; for (const i of p.investors) for (let u = 0; u < i.units; u++) owners.push(i.name);
@@ -511,6 +518,7 @@ function tabKamar(p) {
   h += '</table><div class="sec-t">Fasilitas</div><div class="cards3">';
   for (const k in FACILITIES) {
     const F = FACILITIES[k];
+    if (k === 'pool' && p.concept === 'private') { h += `<div class="card has"><div class="ct">🏊 Private pool</div><div class="note">Setiap kamar punya kolam renang pribadi · ${fmtS(PRIVATE_POOL.monthly)}/kamar/bulan</div></div>`; continue; }
     const has = p.facilities[k];
     const cost = k === 'pool' && p.type !== 'villa' ? F.cost * 2 : F.cost;
     h += `<div class="card ${has ? 'has' : ''}"><div class="ct">${F.icon} ${F.name}</div><div class="note">${has ? 'Terpasang' : fmtS(cost)}${F.monthly ? ' · ' + fmtS(F.monthly) + '/bln' : ''}${F.perGuest ? ' · ' + fmtS(F.perGuest) + '/tamu' : ''}</div><div class="note">Disukai: ${F.likes.map(s => SEGMENTS[s].name).join(', ') || '-'}${F.needs ? ' · butuh juru masak' : ''}${F.income ? ' · pendapatan walk-in' : ''}</div>${has ? '' : `<button class="btn sm" data-act="fac" data-k="${k}">Pasang</button>`}</div>`;
@@ -769,7 +777,7 @@ function renderIntro() {
 
 // ---------------- mentor dinamis ----------------
 function mentorTip() {
-  if (!S.props.length) return { title: 'Langkah 1 — Pilih lahan', text: 'Klik kavling bertanda <b>SEWA</b> di peta Jogja. Kaliurang sejuk & ramai keluarga saat weekend; Prawirotaman banyak turis asing; Kulon Progo lahannya murah.' };
+  if (!S.props.length) return { title: 'Langkah 1 — Pilih lahan', text: 'Ketuk kavling bertanda <b>SEWA</b> di peta Jogja untuk membangun villa pertama: <b>Loonars Private Living</b>, villa dengan private pool di tiap kamar. Kaliurang sejuk & ramai keluarga saat weekend; Prawirotaman banyak turis asing; Kulon Progo lahannya murah.' };
   const p = S.props.find(x => x.type !== 'wahana') || S.props[0];
   const otas = OTA_KEYS.filter(k => p.channels[k]).length;
   if (S.decisions.length) return { title: 'Ada tamu yang menunggu keputusanmu', text: 'Tangani komplain di pojok kanan atas. Respons cepat & tepat menjaga rating. Rekrut <b>Manager Properti</b> agar komplain ditangani otomatis.' };
