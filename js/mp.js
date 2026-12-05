@@ -9,7 +9,11 @@
 const MP_CFG = {
   url: 'https://gluoioiimapyhchdasfl.supabase.co/rest/v1',
   key: 'sb_publishable_UwwplAclqir3ZbW2RcXRHw_xXkrJz5t',
+  // project villa & MK Connect: hanya untuk memeriksa login karyawan
+  staffUrl: 'https://svcmybsziaelwwdrnzcv.supabase.co/rest/v1',
+  staffKey: 'sb_publishable_nr0cIwCYfzpRhPS8fjJDow_Q20Nxb7o',
 };
+const MP_ACCESS_KEY = 'loonars_tycoon_access';
 const MP_SESSION_KEY = 'loonars_tycoon_mp_session';
 const MP_SPEEDS = [
   [60000, '1 menit = 1 hari (sesi kelas, ±6 jam = 1 tahun)'],
@@ -21,7 +25,13 @@ const MP_ERR = {
   dunia_tidak_ada: 'Kode dunia tidak ditemukan.',
   nama_dipakai: 'Nama itu sudah dipakai pemain lain di dunia ini. Pakai nama lain.',
   dunia_penuh: 'Dunia ini sudah penuh (maks. 30 owner).',
-  akses_ditolak: 'Sesi pemain tidak valid. Masuk ulang dengan kode pemain.',
+  akses_ditolak: 'Sesi pemain tidak valid. Masuk ulang dengan akunmu.',
+  perlu_login: 'Sesi login berakhir. Silakan masuk lagi.',
+  login_gagal: 'Email atau password salah, atau akun ini bukan akun karyawan aktif.',
+  isi_login: 'Isi email dan password.',
+  terlalu_banyak_percobaan: 'Terlalu banyak percobaan gagal. Coba lagi 15 menit lagi.',
+  tiket_tidak_valid: 'Login tidak dapat diverifikasi. Coba lagi.',
+  tiket_kedaluwarsa: 'Login kedaluwarsa. Coba lagi.',
   terlalu_banyak_dunia: 'Terlalu banyak dunia dibuat dalam satu jam. Coba lagi nanti.',
   batas_lahan: 'Batas jumlah kavling per pemain tercapai.',
 };
@@ -32,10 +42,10 @@ const MP = {
   lastSync: 0, lastSave: 0, timer: null, syncing: false, online: true, compCache: {},
 
   // ---------- jaringan ----------
-  async req(path, opts = {}) {
+  async req(path, opts = {}, base, key) {
     let r;
     try {
-      r = await fetch(MP_CFG.url + path, { ...opts, headers: { apikey: MP_CFG.key, 'Content-Type': 'application/json', ...(opts.headers || {}) } });
+      r = await fetch((base || MP_CFG.url) + path, { ...opts, headers: { apikey: key || MP_CFG.key, 'Content-Type': 'application/json', ...(opts.headers || {}) } });
     } catch (e) { this.online = false; throw new Error('Tidak bisa terhubung ke server. Cek internet.'); }
     this.online = true;
     const txt = await r.text();
@@ -46,11 +56,40 @@ const MP = {
   rpc(name, args) { return this.req('/rpc/' + name, { method: 'POST', body: JSON.stringify(args || {}) }); },
   auth() { return { p_player: this.me, p_token: this.token }; },
 
+  // ---------- login karyawan (mkhsistem / villa / finance) ----------
+  account: null, access: null, myWorlds: [],
+  loadAccess() { try { const a = JSON.parse(localStorage.getItem(MP_ACCESS_KEY) || 'null'); if (a) { this.access = a.access; this.account = a.account; } } catch (e) {} return !!this.access; },
+  async login(email, password) {
+    const args = { p_email: email, p_password: password };
+    let r = await this.rpc('tycoon_login', args);           // akun finance
+    if (!r.ok) {
+      let t = null;
+      try { t = await this.req('/rpc/tycoon_staff_ticket', { method: 'POST', body: JSON.stringify(args) }, MP_CFG.staffUrl, MP_CFG.staffKey); } // mkhsistem & villa
+      catch (e) { if (r.error !== 'terlalu_banyak_percobaan') throw e; }
+      if (t && t.ok) r = await this.rpc('tycoon_login_ticket', { p_payload: t.payload, p_sig: t.sig });
+      else if (t && t.error === 'terlalu_banyak_percobaan') r = t;
+    }
+    if (!r.ok) throw new Error(MP_ERR[r.error] || r.error || 'Login gagal');
+    this.access = r.access; this.account = r.account;
+    localStorage.setItem(MP_ACCESS_KEY, JSON.stringify({ access: r.access, account: r.account }));
+    return r.account;
+  },
+  // periksa sesi login & ambil daftar dunia milik akun ini
+  async me() {
+    const r = await this.rpc('tycoon_me', { p_access: this.access });
+    this.account = r.account; this.myWorlds = r.players || [];
+    localStorage.setItem(MP_ACCESS_KEY, JSON.stringify({ access: this.access, account: this.account }));
+    return r;
+  },
+  logout() {
+    if (this.access) this.rpc('tycoon_logout', { p_access: this.access }).catch(() => {});
+    this.access = null; this.account = null; this.myWorlds = [];
+    localStorage.removeItem(MP_ACCESS_KEY); localStorage.removeItem(MP_SESSION_KEY);
+  },
+
   // ---------- sesi ----------
   session() { try { return JSON.parse(localStorage.getItem(MP_SESSION_KEY) || 'null'); } catch (e) { return null; } },
   saveSession() { localStorage.setItem(MP_SESSION_KEY, JSON.stringify({ player: this.me, token: this.token, code: this.world.code, world: this.world.name, name: S && S.player ? S.player.name : '' })); },
-  playerCode() { return this.me + '.' + this.token; },
-  parseCode(c) { const m = String(c || '').trim().match(/^([0-9a-f-]{36})\.([0-9a-f-]{36})$/i); return m ? { player: m[1], token: m[2] } : null; },
   localKey() { return 'loonars_tycoon_mp_' + this.me; },
 
   // ---------- jam dunia ----------
@@ -61,9 +100,9 @@ const MP = {
   speedLabel() { const s = MP_SPEEDS.find(x => x[0] === this.world.ms_per_day); return s ? s[1] : Math.round(this.world.ms_per_day / 1000) + ' detik = 1 hari'; },
 
   // ---------- masuk dunia ----------
-  async create(name, ms) { return this.rpc('tycoon_create_world', { p_name: name, p_ms: ms }); },
+  async create(name, ms) { return this.rpc('tycoon_create_world', { p_access: this.access, p_name: name, p_ms: ms }); },
   async join(code, name, gender) {
-    const r = await this.rpc('tycoon_join', { p_code: code, p_name: name, p_gender: gender });
+    const r = await this.rpc('tycoon_join', { p_access: this.access, p_code: code, p_name: name, p_gender: gender });
     this.world = r.world; this.me = r.player_id; this.token = r.token;
     await this.syncClock();
     return r;
@@ -108,12 +147,9 @@ const MP = {
   async poll() {
     if (!this.on) return;
     try {
-      const w = 'world_id=eq.' + this.world.id;
-      const [players, plots, feed] = await Promise.all([
-        this.req('/tycoon_players?select=id,name,gender,color,updated_at,day,cash,valuation,profit,brand,props,rooms,rating,bankrupt&' + w),
-        this.req('/tycoon_plots?select=plot_id,player_id,info&' + w),
-        this.req('/tycoon_feed?select=id,player_id,text,created_at&order=id.desc&limit=40&' + w),
-      ]);
+      const st = await this.rpc('tycoon_state', this.auth());
+      const { players, plots, feed } = st;
+      this.offset = Date.parse(st.now) - Date.now();
       this.players = new Map(players.map(p => [p.id, p]));
       this.plots = new Map(plots.map(p => [p.plot_id, p]));
       this.feed = feed;

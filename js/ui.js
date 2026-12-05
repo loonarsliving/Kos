@@ -294,8 +294,9 @@ const UI = {
       case 'openWorld': this.sheet(null); this.openModal({ kind: 'world', tab: ds.tab || 'peringkat' }); break;
       case 'mpCreate': Game.mpCreate(); break;
       case 'mpJoin': Game.mpJoin(); break;
-      case 'mpResume': Game.mpResume(); break;
-      case 'mpLogin': Game.mpLoginCode(); break;
+      case 'mpResume': { const p = MP.myWorlds[+ds.i]; if (p) Game.mpResume({ player: p.player_id, token: p.token }); break; }
+      case 'login': Game.doLogin(); break;
+      case 'logout': Game.doLogout(); break;
       case 'mpLeave': Game.mpLeave(); break;
       case 'mpRestart': Game.mpRestart(); break;
       case 'copy': { const t = ds.text; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => this.toast('📋 Disalin'), () => prompt('Salin:', t)); break; }
@@ -879,7 +880,7 @@ function renderWorld(tab) {
     return `<div class="cards2"><div class="card"><div class="ct">📨 Undang owner lain</div><div class="note">Bagikan kode atau link ini. Setiap orang main di perangkatnya sendiri sebagai owner Loonars masing-masing, di kota yang sama.</div>
       <div class="bigcode">${esc(W.code)}</div><div class="btnrow"><button class="btn" data-act="copy" data-text="${esc(W.code)}">Salin kode</button><button class="btn ghost" data-act="copy" data-text="${esc(link)}">Salin link</button></div></div>
       <div class="card"><div class="ct">⏱️ Waktu dunia</div><div class="row"><span>Kecepatan</span><b>${esc(MP.speedLabel())}</b></div><div class="row"><span>Hari dunia</span><b>${MP.dayNow()} · ${fmtDate(MP.dayNow())}</b></div><div class="row"><span>Owner</span><b>${MP.players.size}/30</b></div><div class="note">Waktu berjalan terus untuk semua owner. Saat offline, bisnismu berjalan otomatis.</div></div>
-      <div class="card"><div class="ct">🔑 Kode pemain (rahasia)</div><div class="note">Pakai untuk melanjutkan karaktermu di HP/laptop lain: layar awal → Main bersama → “Pakai kode pemain”. Jangan dibagikan — siapa pun yang punya kode ini bisa memainkan Loonars-mu.</div><button class="btn ghost" data-act="copy" data-text="${esc(MP.playerCode())}">Salin kode pemain</button></div>
+      <div class="card"><div class="ct">📱 Pindah perangkat</div><div class="note">Buka game di HP/laptop lain, masuk dengan akun karyawan yang sama, lalu pilih “Lanjut di …”. Karaktermu ikut dengan akunmu.</div></div>
       <div class="card"><div class="ct">🚪 Keluar</div><button class="btn ghost" data-act="mpLeave">Keluar dunia</button></div></div>`;
   }
   const me = MP.stats();

@@ -29,9 +29,19 @@ Banyak orang bisa bermain di satu kota yang sama; tiap perangkat menjadi owner L
 - **Lahan.** Setiap kavling hanya bisa dimiliki satu owner. Server memutuskan siapa yang lebih dulu, dan lahan owner lain tampil dengan bendera warna mereka. Pemain yang bangkrut melepas lahannya.
 - **Persaingan tamu.** Villa owner lain di distrik yang sama mengurangi permintaan tamu. Porsimu ditentukan oleh jumlah kamar, rating, dan harga dibanding harga wajar.
 - **Peringkat & kabar.** Peringkat menurut valuasi dan kabar dunia (sewa lahan, akuisisi, pencapaian) ada di pill 🌐 pada HUD.
-- **Pindah perangkat.** Dunia → Info → *kode pemain*, lalu tempel di perangkat lain.
+- **Pindah perangkat.** Masuk dengan akun yang sama di perangkat lain, lalu pilih *Lanjut di …*.
 
-Server memakai Supabase, dengan tabel ber-prefix `tycoon_` (worlds, players, plots, feed, saves, secrets). Klien hanya bisa membaca data publik; semua perubahan lewat fungsi RPC yang memeriksa token pemain. Simulasi tetap berjalan di perangkat masing-masing.
+Server memakai Supabase, dengan tabel ber-prefix `tycoon_` (worlds, players, plots, feed, saves, secrets, accounts, access). Data dunia hanya bisa dibaca dan diubah lewat fungsi RPC yang memeriksa token pemain. Simulasi tetap berjalan di perangkat masing-masing.
+
+## Login karyawan
+
+Game hanya bisa dimainkan karyawan Loonars. Layar awal meminta email dan password akun:
+
+- **MK Connect (mkhsistem):** karyawan aktif yang sudah disetujui (`employees` + Supabase Auth, project villa).
+- **Sistem villa:** staf aktif di `villa_users`, kecuali pemilik unit (`owner`).
+- **Finance:** akun Supabase Auth di project finance.
+
+Password diperiksa di database masing-masing (bcrypt) dan tidak disimpan oleh game; ada batas 5 percobaan gagal per 15 menit. Untuk akun MK Connect dan villa, project villa menerbitkan tiket HMAC berlaku 5 menit (`tycoon_staff_ticket`) yang diverifikasi project finance (`tycoon_login_ticket`). Kunci HMAC ada di tabel `tycoon_gate` di kedua project. Sesi login berlaku 30 hari. Satu akun mendapat satu karakter per dunia.
 
 ## Menjalankan
 

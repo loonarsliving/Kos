@@ -80,6 +80,18 @@
     <div class="slogo">Loonars <span>Tycoon</span></div>
     <div class="shouse">🏡</div>
     <div class="ssub">Simulator bisnis hospitality — dari villa 10 kamar di Jogja sampai grup resort & wahana bermain</div>
+    <div id="loginbox" class="loginbox">
+      <div class="lgt">🔐 Khusus karyawan Loonars</div>
+      <div class="note">Masuk dengan akun yang kamu pakai di <b>MK Connect (mkhsistem)</b>, <b>sistem villa</b>, atau <b>finance</b>.</div>
+      <label class="slabel" for="lg-email">Email</label>
+      <input id="lg-email" type="email" autocomplete="username" placeholder="nama@email.com">
+      <label class="slabel" for="lg-pass">Password</label>
+      <input id="lg-pass" type="password" autocomplete="current-password" placeholder="Password akunmu">
+      <button class="btn big full" data-act="login" id="lg-btn">Masuk</button>
+      <div class="lgerr" id="lg-err"></div>
+    </div>
+    <div id="startmain">
+    <div class="whoami" id="whoami"></div>
     <div class="slabel">Pilih karakter</div>
     <div class="gpick">
       <button class="gsel on" data-act="gender" data-g="M"><span>👨‍💼</span>Pria</button>
@@ -100,15 +112,15 @@
     <details id="mpbox" class="mpbox">
       <summary>🌐 Main bersama <small>satu kota, banyak owner — tiap perangkat jadi owner Loonars</small></summary>
       <div id="mp-resume"></div>
-      <div class="note">Pakai nama & karakter di atas. Modal awal sama untuk semua (Rp 1,5 M). Waktu berjalan sendiri dan tidak bisa dijeda.</div>
+      <div class="note">Pakai nama & karakter di atas. Modal awal sama untuk semua (Rp 1,5 M). Waktu berjalan sendiri dan tidak bisa dijeda. Satu akun = satu karakter per dunia; masuk dari HP/laptop lain dengan akun yang sama untuk melanjutkan.</div>
       <label class="slabel" for="mp-code">Gabung dengan kode dunia</label>
       <div class="mprow"><input id="mp-code" placeholder="mis. K7QX2M" maxlength="6" autocapitalize="characters" autocomplete="off"><button class="btn" data-act="mpJoin">Gabung</button></div>
       <label class="slabel" for="mp-wname">Atau buat dunia baru</label>
       <input id="mp-wname" placeholder="Nama dunia, mis. Kelas Hospitality A" maxlength="40">
       <select id="mp-speed"></select>
       <button class="btn full" data-act="mpCreate">Buat dunia & undang teman</button>
-      <button class="lnk" data-act="mpLogin">🔑 Pakai kode pemain dari perangkat lain</button>
     </details>
+    </div>
     <div class="sfoot">Model bisnis mengikuti Loonars Private Living: bagi hasil 70/30, COGS Rp 65 rb/malam, jaminan investor, operasional resepsionis & housekeeping.</div>
   </div>
 </div>

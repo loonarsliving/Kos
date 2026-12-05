@@ -8,21 +8,63 @@ const Game = {
   boot() {
     UI.init();
     MapView.init($('#map'));
+    MP.loadAccess();
+    ['#lg-email', '#lg-pass'].forEach(q => $(q).addEventListener('keydown', e => { if (e.key === 'Enter') this.doLogin(); }));
     this.showStart();
+    if (MP.access) this.checkLogin();
     requestAnimationFrame(t => this.loop(t));
   },
   showStart() {
     this.setSpeed(0);
     $('#start').classList.add('show');
     $('#btn-continue').style.display = hasSave() ? 'inline-block' : 'none';
+    this.renderLogin();
     this.renderMpStart();
+  },
+  // ---------- login karyawan ----------
+  renderLogin() {
+    const ok = !!MP.access;
+    $('#loginbox').style.display = ok ? 'none' : 'block';
+    $('#startmain').style.display = ok ? 'block' : 'none';
+    if (ok && MP.account) {
+      const src = { mkhsistem: 'MK Connect', villa: 'Villa', finance: 'Finance' }[MP.account.sumber] || MP.account.sumber;
+      $('#whoami').innerHTML = `<span>👋 Masuk sebagai <b>${esc(MP.account.nama)}</b><small>${esc(src)}${MP.account.peran ? ' · ' + esc(MP.account.peran.replace(/_/g, ' ')) : ''}</small></span><button class="lnk" data-act="logout">Keluar</button>`;
+      if (!$('#pname').value) $('#pname').value = MP.account.nama.split(' ').slice(0, 2).join(' ').slice(0, 24);
+    }
+  },
+  async checkLogin() {
+    try { await MP.me(); this.renderLogin(); this.renderMpStart(); }
+    catch (e) {
+      if (/login|Sesi/.test(e.message)) { MP.logout(); this.renderLogin(); $('#lg-err').textContent = e.message; }
+      // offline: tetap izinkan main sendiri dengan sesi tersimpan
+    }
+  },
+  async doLogin() {
+    const btn = $('#lg-btn'), err = $('#lg-err');
+    if (btn.disabled) return;
+    btn.disabled = true; btn.textContent = 'Memeriksa akun…'; err.textContent = '';
+    try {
+      await MP.login($('#lg-email').value, $('#lg-pass').value);
+      $('#lg-pass').value = '';
+      await MP.me().catch(() => {});
+      this.renderLogin(); this.renderMpStart();
+      UI.toast('👋 Halo, ' + esc(MP.account.nama) + '!');
+    } catch (e) { err.textContent = e.message; }
+    finally { btn.disabled = false; btn.textContent = 'Masuk'; }
+  },
+  doLogout() {
+    if (!confirm('Keluar dari akun ini di perangkat ini?')) return;
+    if (MP.on) MP.stop();
+    MP.logout(); S = null; $('#pname').value = '';
+    this.showStart();
   },
   // ---------- multiplayer ----------
   renderMpStart() {
     const sel = $('#mp-speed');
     if (!sel.options.length) sel.innerHTML = MP_SPEEDS.map(([v, l]) => `<option value="${v}" ${v === 300000 ? 'selected' : ''}>${l}</option>`).join('');
-    const sess = MP.session(), el = $('#mp-resume');
-    el.innerHTML = sess ? `<button class="btn big mpgo" data-act="mpResume">🌐 Lanjut di dunia “${esc(sess.world || sess.code)}”<small>${esc(sess.name || '')} · kode ${esc(sess.code)}</small></button>` : '';
+    const el = $('#mp-resume');
+    el.innerHTML = MP.myWorlds.map((p, i) => `<button class="btn big mpgo" data-act="mpResume" data-i="${i}">🌐 Lanjut di “${esc(p.world.name)}”<small>${esc(p.name)} · kode ${esc(p.world.code)}</small></button>`).join('');
+    if (MP.myWorlds.length) $('#mpbox').open = true;
     const w = new URLSearchParams(location.search).get('w');
     if (w && !$('#mp-code').value) { $('#mp-code').value = w.toUpperCase(); $('#mpbox').open = true; }
   },
@@ -46,7 +88,8 @@ const Game = {
     if (!/^[A-Z0-9]{6}$/.test(code)) throw new Error('Kode dunia 6 huruf/angka.');
     if (MP.on) MP.stop();
     const name = this.mpName();
-    await MP.join(code, name, this.pickGender);
+    const r = await MP.join(code, name, this.pickGender);
+    if (r.existing) { await this.resumeInner({ player: r.player_id, token: r.token }); return; }
     newState({ name, gender: this.pickGender, difficulty: 'normal' });
     addLog(`🚀 ${name} mendirikan Loonars di Yogyakarta dengan modal ${fmtS(S.cash)}.`, 'gold');
     MP.prepareNewState();
@@ -55,9 +98,9 @@ const Game = {
     UI.openModal({ kind: 'intro' });
     MP.sync(true).catch(() => {});
   },
-  mpResume(sess) {
-    this.mpBusy(async () => {
-      sess = sess || MP.session();
+  mpResume(sess) { this.mpBusy(() => this.resumeInner(sess)); },
+  async resumeInner(sess) {
+    {
       if (!sess) throw new Error('Tidak ada sesi tersimpan.');
       if (MP.on) MP.stop();
       const r = await MP.resume(sess);
@@ -71,16 +114,11 @@ const Game = {
       this.afterLoad();
       const gap = MP.dayNow() - S.day;
       UI.toast(`🌐 Selamat datang kembali di “${esc(MP.world.name)}”` + (gap > 1 ? ` — mengejar ${gap} hari` : ''));
-    });
-  },
-  mpLoginCode() {
-    const c = MP.parseCode(prompt('Tempel kode pemain (dari menu Dunia → Info di perangkat lain):') || '');
-    if (!c) { UI.toast('Kode pemain tidak valid'); return; }
-    this.mpResume(c);
+    }
   },
   mpLeave() {
     if (!confirm('Keluar dari dunia ini? Progresmu tetap tersimpan di cloud dan bisa dilanjutkan.')) return;
-    MP.stop(); UI.closeModal(); S = null; this.showStart();
+    MP.stop(); UI.closeModal(); S = null; this.showStart(); this.checkLogin();
   },
   mpRestart() {
     this.mpBusy(async () => {
@@ -94,6 +132,7 @@ const Game = {
     });
   },
   start() {
+    if (!MP.access) return;
     if (MP.on) MP.stop();
     const name = ($('#pname').value || '').trim() || (this.pickGender === 'F' ? 'Rara' : 'Raka');
     newState({ name, gender: this.pickGender, difficulty: $('#pdiff').value });
@@ -102,6 +141,7 @@ const Game = {
     UI.openModal({ kind: 'intro' });
   },
   continueGame() {
+    if (!MP.access) return;
     if (MP.on) MP.stop();
     if (!loadGame()) { UI.toast('Tidak ada simpanan'); return; }
     this.afterLoad();
