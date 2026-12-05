@@ -175,7 +175,7 @@ const MP = {
     for (const row of this.plots.values()) {
       if (row.player_id === this.me) continue;
       const i = row.info || {};
-      if (!i.city || i.building || i.nego || i.type === 'wahana' || !(i.rooms > 0)) continue;
+      if (!i.city || i.building || i.nego || isAttrType(i.type) || !(i.rooms > 0)) continue;
       const k = i.city + '|' + i.district;
       (this.rivals[k] = this.rivals[k] || []).push({ rooms: i.rooms, rating: i.rating || 4, pi: i.pi || 1, owner: row.player_id });
     }
@@ -191,7 +191,7 @@ const MP = {
   // Faktor persaingan untuk permintaan tamu (1 = tanpa pesaing)
   compFactor(p) {
     const rv = this.rivalsIn(p.city, p.district);
-    if (!rv.length || p.type === 'wahana') return 1;
+    if (!rv.length || isAttr(p)) return 1;
     const key = p.id + ':' + S.day;
     if (this.compCache[key] != null) return this.compCache[key];
     const myRooms = Math.max(1, sellableRooms(p).length);
@@ -212,7 +212,7 @@ const MP = {
       name: p.name, type: p.type, concept: p.concept || null, mode: p.mode, city: p.city, district: p.district,
       rooms: sellableRooms(p).length, total: p.rooms.length, building: p.coreDaysLeft > 0,
       price: p.prices && p.prices.standard ? Math.round(p.prices.standard) : 0,
-      pi: p.type === 'wahana' ? 1 : +(p.prices.standard / Math.max(1, fairPrice(p, 'standard'))).toFixed(3),
+      pi: isAttr(p) ? 1 : +(p.prices.standard / Math.max(1, fairPrice(p, 'standard'))).toFixed(3),
       rating: +propRating(p).toFixed(2), occ: +occ.toFixed(3),
       ticket: p.wahana ? p.wahana.ticket : undefined,
     };

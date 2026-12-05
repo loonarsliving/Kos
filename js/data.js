@@ -71,7 +71,87 @@ const PROP_TYPES = {
             desc: 'Taman rekreasi: pendapatan tiket + menaikkan permintaan properti sekota.' },
   hotel:  { name: 'Hotel / Guesthouse', maxRooms: 40, core: 0, coreDays: 0, plot: 'S', adrMult: 0.95, fixedMult: 2,
             desc: 'Properti hasil akuisisi.' },
+  // ---- usaha wisata lain (bebas dipilih, tidak harus villa) ----
+  glamping: { name: 'Glamping', icon: '⛺', maxRooms: 16, core: 250e6, coreDays: 25, plot: 'SL', adrMult: 0.7, fixedMult: 1.2, unitMult: 0.35, unitDays: 0.4,
+            units: { standard: 'Tenda Dome', deluxe: 'Tenda Safari', suite: 'Kabin Kaca' }, unitWord: 'tenda',
+            desc: 'Tenda mewah di alam terbuka: modal per unit murah, laris di daerah sejuk/alam, sepi di tengah kota.' },
+  homestay: { name: 'Homestay', icon: '🏠', maxRooms: 8, core: 60e6, coreDays: 15, plot: 'S', adrMult: 0.5, fixedMult: 0.6, unitMult: 0.3, unitDays: 0.5,
+            units: { standard: 'Kamar Standar', deluxe: 'Kamar Keluarga', suite: 'Joglo Suite' }, unitWord: 'kamar',
+            desc: 'Rumah warga yang disewakan per kamar. Modal kecil, harga murah, cocok hampir di mana saja.' },
+  hostel:   { name: 'Hostel Backpacker', icon: '🎒', maxRooms: 20, core: 150e6, coreDays: 20, plot: 'S', adrMult: 0.3, fixedMult: 1, unitMult: 0.12, unitDays: 0.3,
+            units: { standard: 'Bed Dorm', deluxe: 'Kamar Privat', suite: 'Family Room' }, unitWord: 'bed',
+            desc: 'Bed dorm murah untuk backpacker & turis asing. Hidup di kampung turis/pusat kota, mati di pelosok.' },
+  cafe:     { name: 'Kafe Wisata', icon: '☕', maxRooms: 0, core: 450e6, coreDays: 30, plot: 'S', adrMult: 1, fixedMult: 1.5,
+            attraction: { base: 28, perOp: 80, ref: 55000, ticket: 55000, fnb: 0, cogs: 22000, maint: 0.005, priceWord: 'Belanja rata-rata', crew: 'Barista & pelayan' },
+            desc: 'Kafe/resto tempat nongkrong & foto. Ramai di daerah kampus, kampung turis, dan view bagus.' },
+  jeep:     { name: 'Jeep Lava Tour', icon: '🚙', maxRooms: 0, core: 650e6, coreDays: 30, plot: 'S', adrMult: 1, fixedMult: 1.2,
+            attraction: { base: 8, perOp: 20, ref: 120000, ticket: 125000, fnb: 10000, cogs: 35000, maint: 0.01, priceWord: 'Tiket per orang', crew: 'Driver jeep' },
+            desc: 'Armada jeep wisata keliling lereng gunung berapi. Sangat laris di dekat gunung, tidak laku di tempat lain.' },
+  beachclub:{ name: 'Beach Club', icon: '🏖️', maxRooms: 0, core: 2.2e9, coreDays: 75, plot: 'L', adrMult: 1, fixedMult: 3,
+            attraction: { base: 18, perOp: 120, ref: 120000, ticket: 100000, fnb: 60000, cogs: 40000, maint: 0.008, priceWord: 'Tiket masuk (min. spend)', crew: 'Crew beach club' },
+            desc: 'Kolam renang, bar & daybed menghadap laut. Hanya masuk akal di tepi pantai.' },
+  agro:     { name: 'Agrowisata & Outbound', icon: '🌾', maxRooms: 0, core: 900e6, coreDays: 45, plot: 'L', adrMult: 1, fixedMult: 2,
+            attraction: { base: 30, perOp: 150, ref: 40000, ticket: 35000, fnb: 20000, cogs: 10000, maint: 0.005, priceWord: 'Tiket masuk', crew: 'Pemandu outbound' },
+            desc: 'Petik buah, tanam padi, flying fox & outbound untuk sekolah dan keluarga. Butuh suasana desa/alam.' },
 };
+PROP_TYPES.wahana.attraction = { rides: true, perOp: 250, ref: 60000, ticket: 75000, fnb: 25000, cogs: 12000, maint: 0.006, priceWord: 'Harga tiket', crew: 'Operator wahana' };
+PROP_TYPES.villa.icon = '🏡'; PROP_TYPES.resort.icon = '🏝️'; PROP_TYPES.wahana.icon = '🎡'; PROP_TYPES.hotel.icon = '🏨';
+const BUILD_TYPES = ['villa', 'glamping', 'homestay', 'hostel', 'cafe', 'jeep', 'resort', 'wahana', 'beachclub', 'agro'];
+function isAttrType(t) { return !!(PROP_TYPES[t] && PROP_TYPES[t].attraction); }
+function isAttr(p) { return !!p && isAttrType(p.type); }
+function unitName(p, type) { const T = PROP_TYPES[p.type]; return (T.units && T.units[type]) || ROOM_TYPES[type].name; }
+function plotFits(type, size) { const pl = PROP_TYPES[type].plot; return pl === 'SL' || pl === size; }
+
+// Kecocokan lokasi: "analogi" pasar. 1 = normal, >1 = magnet tamu, <1 = sepi.
+// Jogja ditetapkan per distrik; kota lain diturunkan dari ciri distriknya.
+const LOCATION_FIT = {
+  villa:     { kaliurang: 1.1,  mlati: 1.1,  kulonprogo: 1.05, parangtritis: 1.0, prawirotaman: 0.95, seturan: 0.9, malioboro: 0.9 },
+  resort:    { kaliurang: 1.25, parangtritis: 1.2, kulonprogo: 1.05, mlati: 0.95, malioboro: 0.85, prawirotaman: 0.8, seturan: 0.7 },
+  glamping:  { kaliurang: 1.5,  kulonprogo: 1.35, parangtritis: 1.2, mlati: 0.95, prawirotaman: 0.45, seturan: 0.4, malioboro: 0.3 },
+  homestay:  { prawirotaman: 1.25, malioboro: 1.2, seturan: 1.15, mlati: 1.0, kaliurang: 1.0, kulonprogo: 0.95, parangtritis: 0.95 },
+  hostel:    { prawirotaman: 1.45, malioboro: 1.35, seturan: 1.05, parangtritis: 0.6, mlati: 0.55, kaliurang: 0.45, kulonprogo: 0.35 },
+  cafe:      { prawirotaman: 1.4, seturan: 1.4, malioboro: 1.3, kaliurang: 1.2, mlati: 1.0, parangtritis: 0.9, kulonprogo: 0.8 },
+  jeep:      { kaliurang: 1.7, mlati: 0.25, parangtritis: 0.3, kulonprogo: 0.3, seturan: 0.15, prawirotaman: 0.12, malioboro: 0.1 },
+  beachclub: { parangtritis: 1.6, kulonprogo: 0.5, kaliurang: 0.1, mlati: 0.1, seturan: 0.1, prawirotaman: 0.1, malioboro: 0.1 },
+  agro:      { kulonprogo: 1.4, mlati: 1.3, kaliurang: 1.25, parangtritis: 0.7, seturan: 0.3, prawirotaman: 0.25, malioboro: 0.2 },
+  wahana:    { mlati: 1.1, kulonprogo: 1.05, kaliurang: 1.0, parangtritis: 1.0, seturan: 0.9, prawirotaman: 0.7, malioboro: 0.7 },
+};
+function locationFit(type, d) {
+  const T = LOCATION_FIT[type];
+  if (T && T[d.id] != null) return T[d.id];
+  const tg = (d.tags + ' ' + d.name).toLowerCase();
+  const beach = /pantai|sunset|laut|surf|diving|beach|pulau/.test(tg), nature = beach || /sejuk|view|gunung|kebun|alam|sawah|teh|bukit|hutan|danau|apel/.test(tg);
+  const urban = /kota|pusat|belanja|bisnis|kampus|kuliner|cafe/.test(tg), volcano = d.risk === 'merapi' || /gunung|kawah|bromo|tangkuban|vulkan/.test(tg);
+  switch (type) {
+    case 'glamping': return nature ? 1.3 : 0.5;
+    case 'hostel': return urban || d.foreign > 0.35 ? 1.3 : 0.5;
+    case 'homestay': return urban ? 1.15 : 1.0;
+    case 'cafe': return urban ? 1.3 : nature ? 1.05 : 0.9;
+    case 'jeep': return volcano ? 1.6 : 0.15;
+    case 'beachclub': return beach ? 1.5 : 0.1;
+    case 'agro': return nature && !beach ? 1.3 : 0.4;
+    case 'resort': return nature ? 1.2 : 0.85;
+    default: return 1;
+  }
+}
+function fitLabel(f) { return f >= 1.3 ? ['Sangat cocok', 'great'] : f >= 0.95 ? ['Cocok', 'ok'] : f >= 0.6 ? ['Kurang cocok', 'meh'] : ['Tidak cocok', 'bad']; }
+function fitReason(type, d, f) {
+  const good = f >= 0.95;
+  const R = {
+    glamping: good ? `Wisatawan ${d.name} mencari alam & udara terbuka — glamping jadi pengalaman unik.` : `Di ${d.name} orang datang untuk kota, belanja & kuliner — jarang yang mau tidur di tenda.`,
+    homestay: good ? `Banyak wisatawan hemat & keluarga mencari penginapan sederhana di ${d.name}.` : `Permintaan penginapan murah di ${d.name} tipis.`,
+    hostel: good ? `${d.name} ramai backpacker & turis asing yang mencari bed murah dan teman jalan.` : `Backpacker jarang menginap di ${d.name} — terlalu jauh dari keramaian.`,
+    cafe: good ? `${d.name} penuh anak muda/turis yang suka nongkrong & foto.` : `Lalu-lalang orang di ${d.name} sedikit, kafe akan sepi.`,
+    jeep: good ? `Lereng Merapi: jeep lava tour adalah atraksi wajib turis.` : `Tidak ada gunung berapi di ${d.name} — tidak ada yang mencari jeep wisata.`,
+    beachclub: good ? `Pantai & sunset ${d.name} cocok untuk beach club.` : `${d.name} tidak di tepi pantai — beach club tanpa laut tidak menarik.`,
+    agro: good ? `Suasana desa & sawah ${d.name} cocok untuk wisata edukasi dan outbound.` : `${d.name} terlalu urban untuk agrowisata.`,
+    resort: good ? `Wisatawan ${d.name} mau membayar mahal untuk resort dengan pemandangan.` : `Lahan & suasana ${d.name} kurang mendukung resort.`,
+    villa: good ? `Villa diminati keluarga & pasangan di ${d.name}.` : `Villa kurang dicari di ${d.name}.`,
+    wahana: good ? `Mudah dijangkau keluarga dari kota.` : `Kurang strategis untuk taman rekreasi keluarga.`,
+  };
+  return R[type] || '';
+}
+
 
 // ---------- Fasilitas ----------
 // fair = tambahan nilai wajar harga (%), sat = tambahan kepuasan, likes = segmen yang menyukai
@@ -341,7 +421,7 @@ const ACQ_NAMES = ['Hotel Melati Sumber Rejeki', 'Guesthouse Omah Kayu', 'Villa 
 
 // ---------- Milestone ----------
 const MILESTONES = [
-  { id: 'first',    t: 'Villa pertama beroperasi',          d: 'Selesaikan pembangunan dan terima tamu pertama.', reward: 'Brand +5' },
+  { id: 'first',    t: 'Usaha pertama beroperasi',          d: 'Selesaikan pembangunan dan terima tamu pertama.', reward: 'Brand +5' },
   { id: 'occ60',    t: 'Okupansi bulanan ≥ 60%',             d: 'Satu properti mencapai okupansi ≥60% dalam sebulan.', reward: 'Brand +5' },
   { id: 'rating45', t: 'Rating ≥ 4,5 (min. 20 ulasan)',      d: 'Kualitas layanan setara Loonars.', reward: 'Brand +8' },
   { id: 'unit',     t: 'Investor unit pertama',              d: 'Jual 1 unit ke investor dengan skema 70/30.', reward: 'Brand +3' },

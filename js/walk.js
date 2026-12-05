@@ -300,9 +300,10 @@ const Walk = {
   cam: { x: 0, y: 0 }, k: 3, last: 0, near: null, day: -1, bgCache: {}, chatted: {},
 
   open(pid, mapId, entry) {
-    const p = P(pid) || (!mapId && S.props.find(x => x.type !== 'wahana' && x.city === S.city));
-    if (mapId === 'city' || (!mapId && (!p || p.type === 'wahana'))) { mapId = cityStartMap(); entry = 'start'; }
-    if (p && p.type !== 'wahana') this.pid = p.id;
+    const p = P(pid) || (!mapId && S.props.find(x => !isAttr(x) && x.city === S.city));
+    if (!mapId && p && isAttr(p)) { S.city = p.city; mapId = 'street:' + p.district; entry = 'start'; }
+    if (mapId === 'city' || (!mapId && (!p || isAttr(p)))) { mapId = cityStartMap(); entry = 'start'; }
+    if (p && !isAttr(p)) this.pid = p.id;
     this.on = true; this.chatted = this.chatted || {};
     UI.closeModal(); UI.sheet(null);
     $('#walk').classList.add('show'); document.body.classList.add('walking');
@@ -699,7 +700,7 @@ const Walk = {
   talkArrival(b, ent) {
     const p = this.prop(), g = b.g, who = { name: g.name + ' · tamu baru', look: ent.look };
     const hasRes = staffOf(p, 'resepsionis').length > 0;
-    const pages = [{ who, text: g.foreign ? `Hi! I have a booking for tonight, ${b.n} night(s), ${ROOM_TYPES[b.rtype].name} room.` : `Selamat ${this.timeWord()}! Saya ada booking ${b.n} malam, kamar ${ROOM_TYPES[b.rtype].name}, lewat ${b.ch === 'direct' ? 'WA langsung' : (CHANNELS[b.ch] || {}).name || b.ch}.` }];
+    const pages = [{ who, text: g.foreign ? `Hi! I have a booking for tonight, ${b.n} night(s), ${unitName(p, b.rtype)} room.` : `Selamat ${this.timeWord()}! Saya ada booking ${b.n} malam, kamar ${unitName(p, b.rtype)}, lewat ${b.ch === 'direct' ? 'WA langsung' : (CHANNELS[b.ch] || {}).name || b.ch}.` }];
     if (hasRes) pages.push({ who: { name: staffOf(p, 'resepsionis')[0].name, look: staffLook(staffOf(p, 'resepsionis')[0]) }, text: `Biar saya yang urus check-in-nya, ${this.sir()}. 🙂` });
     else pages.push({ who: this.me(), text: 'Belum ada resepsionis — aku sendiri yang check-in.', choices: [
       { t: '🛎️ Check-in tamu', fn: () => { const r = manualCheckIn(p, b.id); if (r.ok) { this.npcs = this.npcs.filter(n => n !== ent); this.say({ who, text: `Terima kasih! Kamar ${b.room}, ya? Asyik! 🧳` }); UI.refreshAll(); } else this.say({ who: this.me(), text: r.msg || 'Belum bisa check-in sekarang.' }); return true; } },
@@ -725,7 +726,7 @@ const Walk = {
     this.say({ who: { name: 'Rak brosur', emoji: '📚' }, text: `Brosur ${p.name}: harga mulai ${fmtS(p.prices.standard)}/malam. ${otas.length ? 'Tersedia di ' + otas.join(', ') + '.' : 'Belum tayang di OTA mana pun.'}${p.concept === 'private' ? ' Setiap kamar punya private pool.' : ''}` });
   },
   talkRoom(p, r) {
-    const who = { name: 'Kamar ' + r.no + ' · ' + ROOM_TYPES[r.type].name, emoji: '🚪' };
+    const who = { name: 'Kamar ' + r.no + ' · ' + unitName(p, r.type), emoji: '🚪' };
     const b = p.bookings.find(x => x.st === 'I' && x.room === r.no);
     const txt = { VC: 'Kamar bersih & siap dijual (VC).', VD: 'Kamar kotor (VD) — perlu dibersihkan sebelum dijual lagi.', OC: `Terisi (OC)${b ? ' oleh ' + b.g.name : ''}. Jangan diganggu. 🤫`, OOO: 'Sedang rusak/perbaikan (OOO).', BUILD: `Masih dibangun, ${r.daysLeft} hari lagi.` }[r.st];
     const ch = r.st === 'VD' ? [{ t: '🧹 Bersihkan sendiri', fn: () => { const res = manualClean(p, r.no); this.say({ who, text: res.ok ? 'Kamar sekarang bersih (VC). Keringat owner! 💦' : (res.msg || 'Belum bisa.') }); UI.refreshAll(); return true; } }, { t: 'Biarkan HK', ghost: true }] : null;

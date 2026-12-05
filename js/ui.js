@@ -113,7 +113,7 @@ const UI = {
       const sell = sellableRooms(p).length;
       const oc = p.rooms.filter(r => r.st === 'OC').length;
       const dec = S.decisions.filter(d => d.propId === p.id).length;
-      const status = p.coreDaysLeft > 0 ? `🏗️ ${p.coreDaysLeft} hari` : p.type === 'wahana' ? `🎟️ ${p.wahana.visitors || 0} pengunjung` : `🛏️ ${oc}/${sell} · ⭐ ${propRating(p).toFixed(1)}`;
+      const status = p.coreDaysLeft > 0 ? `🏗️ ${p.coreDaysLeft} hari` : isAttr(p) ? `🎟️ ${p.wahana.visitors || 0} pengunjung` : `🛏️ ${oc}/${sell} · ⭐ ${propRating(p).toFixed(1)}`;
       h += `<div class="pcard ${p.mode === 'operator' ? 'op' : ''}" data-act="openProp" data-p="${p.id}">
         <div class="pn">${esc(p.name)} ${dec ? `<span class="dot">${dec}</span>` : ''}</div>
         <div class="ps">${CITIES[p.city].short} · ${PROP_TYPES[p.type].name}${p.mode === 'operator' ? ' · Operator' : ''}</div>
@@ -185,20 +185,25 @@ const UI = {
     else if (st.status === 'available') {
       const firstVilla = !S.props.some(x => x.type === 'villa');
       const lease = pl.size === 'L' ? d.leaseL : d.leaseS;
-      h += `<div class="box"><div class="bt">${pl.size === 'L' ? 'Lahan besar' : 'Lahan villa'} disewakan</div>
+      h += `<div class="box"><div class="bt">${pl.size === 'L' ? 'Lahan besar' : 'Lahan kecil'} disewakan</div>
         <div class="row"><span>Sewa lahan</span><b>${fmtS(lease)}/tahun</b></div><div class="note">Dibayar per tahun di muka, naik 5% setiap perpanjangan.</div>
         <label class="lbl">Nama properti</label><input id="bname" value="${firstVilla ? 'Loonars Private Living' : pl.size === 'L' ? 'Loonars ' + d.name : 'Loonars Villa ' + d.name}" maxlength="40">`;
-      const opts = pl.size === 'L' ? ['villa', 'resort', 'wahana'] : ['villa'];
+      const opts = BUILD_TYPES.filter(t => plotFits(t, pl.size));
       const cards = [];
       for (const type of opts) {
-        if (type === 'villa') for (const c of firstVilla ? ['private'] : ['private', 'excellent']) cards.push([type, c]);
+        if (type === 'villa') for (const c of ['private', 'excellent']) cards.push([type, c]);
         else cards.push([type, '']);
       }
+      cards.sort((a, b) => locationFit(b[0], d) - locationFit(a[0], d));
+      h += `<div class="note" style="margin-top:8px">Bebas pilih usaha wisata apa saja. <b>Kecocokan lokasi</b> menentukan seberapa banyak tamu datang — usaha yang salah tempat bisa membuat rugi sampai bangkrut.</div>`;
       for (const [type, concept] of cards) {
         const T = PROP_TYPES[type];
         const lock = buildLock(type);
         const C = concept ? VILLA_CONCEPTS[concept] : null;
-        h += `<div class="buildopt ${lock ? 'locked' : ''}"><div><b>${C ? (concept === 'private' ? '🏊 ' : '🏡 ') + 'Villa ' + C.name : T.name}</b><div class="note">${C ? C.desc : T.desc}</div>${concept === 'private' ? `<div class="note">Tiap kamar + kolam pribadi ${fmtS(PRIVATE_POOL.build)} · perawatan ${fmtS(PRIVATE_POOL.monthly)}/kamar/bulan · harga wajar ×${PRIVATE_POOL.fairMult}</div>` : ''}${firstVilla && concept ? '<div class="note">⭐ Villa pertama Loonars mengikuti konsep <b>Private Living</b>.</div>' : ''}<div class="note">Bangunan inti ${fmtS(T.core)} · ${T.coreDays} hari${type === 'villa' ? ' (lobby, resepsionis, parkir)' : ''}</div>${lock ? `<div class="lockmsg">🔒 ${lock}</div>` : ''}</div>
+        const F = feasibility(type, pl, concept), [fl, fc] = fitLabel(F.fit);
+        h += `<div class="buildopt ${lock ? 'locked' : ''}"><div><b>${C ? (concept === 'private' ? '🏊 ' : '🏡 ') + 'Villa ' + C.name : T.icon + ' ' + T.name}</b> <span class="fit ${fc}">${fl}</span>
+          <div class="note">${esc(fitReason(type, d, F.fit))}</div>
+          <div class="feas ${F.net < 0 ? 'neg' : ''}">📊 ${F.attr ? `±${Math.round(F.vis)} pengunjung/hari` : `okupansi ±${pct(F.occ)}`} · ${F.net < 0 ? `⚠️ rugi ±${fmtS(-F.net)}/bln — risiko bangkrut` : `laba ±${fmtS(F.net)}/bln · balik modal ±${F.payback > 120 ? '>10 thn' : Math.round(F.payback) + ' bln'}`}<small>Studi kelayakan kasar: ${F.desc}, modal ±${fmtS(F.capex)}</small></div><div class="note">${C ? C.desc : T.desc}</div>${concept === 'private' ? `<div class="note">Tiap kamar + kolam pribadi ${fmtS(PRIVATE_POOL.build)} · perawatan ${fmtS(PRIVATE_POOL.monthly)}/kamar/bulan · harga wajar ×${PRIVATE_POOL.fairMult}</div>` : ''}${firstVilla && concept === 'private' ? '<div class="note">⭐ Konsep asli Loonars Private Living.</div>' : ''}<div class="note">Bangunan inti ${fmtS(T.core)} · ${T.coreDays} hari${type === 'villa' ? ' (lobby, resepsionis, parkir)' : ''}${T.maxRooms && type !== 'villa' ? ` · maks. ${T.maxRooms} ${T.unitWord || 'kamar'}` : ''}</div>${lock ? `<div class="lockmsg">🔒 ${lock}</div>` : ''}</div>
           <button class="btn" data-act="lease" data-plot="${id}" data-type="${type}" data-concept="${concept}" ${lock ? 'disabled' : ''}>Sewa & bangun<br><small>${fmtS(lease + T.core)}</small></button></div>`;
       }
       h += '</div>';
@@ -245,18 +250,19 @@ const UI = {
         if (pp.city !== S.city) { S.city = pp.city; }
         MapView.focusPlot(pp.plotId); this.selectPlot(pp.plotId, true);
         this.sheet(null);
-        this.openModal({ kind: 'prop', pid: pp.id, tab: ds.tab || (pp.type === 'wahana' ? 'ringkasan' : 'villa') });
+        this.openModal({ kind: 'prop', pid: pp.id, tab: ds.tab || (isAttr(pp) ? 'ringkasan' : 'villa') });
         break;
       }
       case 'focus': { const pp = P(ds.p); if (pp) { S.city = pp.city; MapView.focusPlot(pp.plotId); this.selectPlot(pp.plotId); this.closeModal(); } break; }
       case 'tab': this.modal.tab = ds.tab; this.renderModal(); break;
       case 'close': this.closeModal(); break;
       case 'lease': {
-        const name = (($('#bname') || {}).value || '').trim() || 'Loonars Villa';
-        const pl = plotById(ds.plot);
+        const inp = $('#bname'), pl = plotById(ds.plot);
+        let name = ((inp || {}).value || '').trim() || 'Loonars Villa';
+        if (inp && inp.value === inp.defaultValue && ds.type !== 'villa') name = 'Loonars ' + PROP_TYPES[ds.type].name + ' ' + districtOf(pl.city, pl.district).name;
         this.mpClaim(ds.plot, { building: true, name, type: ds.type, city: pl.city, district: pl.district }, () => {
           const r = leaseAndBuild(ds.plot, ds.type, name, ds.concept || null);
-          if (r.ok) { this.toast('🏗️ Pembangunan dimulai!'); this.sheet(null); this.openModal({ kind: 'prop', pid: r.p.id, tab: r.p.type === 'wahana' ? 'wahana' : 'kamar' }); }
+          if (r.ok) { this.toast('🏗️ Pembangunan dimulai!'); this.sheet(null); this.openModal({ kind: 'prop', pid: r.p.id, tab: isAttr(r.p) ? 'wahana' : 'kamar' }); }
           res(r); return r;
         });
         break;
@@ -402,6 +408,7 @@ window.UI = UI;
 // Isi panel & modal
 // =====================================================================
 function buildLock(type) {
+  return ''; // semua jenis usaha bebas dibangun; risikonya ada di kecocokan lokasi & modal
   const n = S.props.filter(isOperating).length;
   if (type === 'resort' && !(n >= 3 && S.brand >= 55)) return `Butuh 3 properti beroperasi & brand ≥ 55 (sekarang ${n} & ${Math.round(S.brand)})`;
   if (type === 'wahana' && !(S.milestones.resort || (n >= 4 && S.brand >= 60))) return 'Butuh resort pertama, atau 4 properti & brand ≥ 60';
@@ -411,7 +418,7 @@ function buildLock(type) {
 function propQuick(p) {
   let h = `<div class="box"><div class="bt">${esc(p.name)}</div>`;
   if (p.coreDaysLeft > 0) h += `<div class="note">🏗️ Bangunan inti selesai dalam ${p.coreDaysLeft} hari. ${p.rooms.length ? p.rooms.length + ' kamar dalam pembangunan.' : 'Tambahkan kamar sekarang agar selesai bersamaan.'}</div>`;
-  else if (p.type === 'wahana') h += `<div class="row"><span>Pengunjung hari ini</span><b>${p.wahana.visitors || 0}</b></div><div class="row"><span>Tiket</span><b>${fmtS(p.wahana.ticket)}</b></div>`;
+  else if (isAttr(p)) h += `<div class="row"><span>Pengunjung hari ini</span><b>${p.wahana.visitors || 0}</b></div><div class="row"><span>Tiket</span><b>${fmtS(p.wahana.ticket)}</b></div>`;
   else {
     const c = { VC: 0, VD: 0, OC: 0, OOO: 0, BUILD: 0 }; for (const r of p.rooms) c[r.st]++;
     h += `<div class="rstat"><span class="s VC">${c.VC} VC</span><span class="s VD">${c.VD} VD</span><span class="s OC">${c.OC} OC</span><span class="s OOO">${c.OOO} OOO</span>${c.BUILD ? `<span class="s BUILD">${c.BUILD} 🏗️</span>` : ''}</div>`;
@@ -422,7 +429,7 @@ function propQuick(p) {
     h += `<div class="row"><span>Hari ini</span><b>${arr} datang · ${dep} pulang</b></div>`;
   }
   h += `<button class="btn full" data-act="openProp" data-p="${p.id}">Kelola properti →</button>`;
-  if (p.type !== 'wahana') h += `<button class="btn full ghost" data-act="walk" data-p="${p.id}">🚶 Jalan-jalan di villa</button>`;
+  if (!isAttr(p)) h += `<button class="btn full ghost" data-act="walk" data-p="${p.id}">🚶 Jalan-jalan di villa</button>`;
   h += '</div>';
   return h;
 }
@@ -446,7 +453,7 @@ function acqCard(T) {
 }
 
 function propTabs(p) {
-  if (p.type === 'wahana') return [['ringkasan', 'Ringkasan'], ['wahana', 'Wahana & tiket'], ['staf', 'Staf'], ['tamu', 'Ulasan'], ['keuangan', 'Keuangan']];
+  if (isAttr(p)) return [['ringkasan', 'Ringkasan'], ['wahana', p.type === 'wahana' ? 'Wahana & tiket' : 'Harga & lokasi'], ['staf', 'Staf'], ['tamu', 'Ulasan'], ['keuangan', 'Keuangan']];
   const t = [['villa', '🏡 Villa'], ['ringkasan', '📊 Ringkasan'], ['frontdesk', '🛎️ Front Desk'], ['hk', '🧹 Housekeeping'], ['kamar', 'Kamar & Fasilitas'], ['harga', 'Harga & OTA'], ['staf', 'Staf'], ['tamu', 'Tamu & Ulasan'], ['keuangan', 'Keuangan']];
   if (p.mode === 'operator') t.push(['kontrak', 'Kontrak Pemilik']); else t.push(['investor', 'Investor Unit']);
   return t;
@@ -498,11 +505,11 @@ function forecastBars(p, days = 21) {
 }
 
 function tabRingkasan(p) {
-  if (p.type === 'wahana') {
+  if (isAttr(p)) {
     const W = p.wahana, L = p.ledger;
     return `<div class="kpis">${kpi('Pengunjung hari ini', W.visitors || 0, 'potensi ' + (W.potential || 0))}${kpi('Antrean', pct(W.queue || 0), W.queue > 0.1 ? 'tambah operator!' : 'lancar')}${kpi('Pengunjung bulan ini', L.visitors.toLocaleString('id-ID'))}${kpi('Pendapatan bulan ini', fmtS(L.gross + L.extra))}${kpi('Rating', '⭐ ' + propRating(p).toFixed(2), p.ratingCount + ' ulasan')}</div>
       ${p.coreDaysLeft > 0 ? `<div class="alert">🏗️ Sedang dibangun — ${p.coreDaysLeft} hari lagi.</div>` : ''}
-      <div class="note">Wahana menaikkan permintaan semua properti Loonars di ${CITIES[p.city].name} hingga +15%.</div>`;
+      ${p.type === 'wahana' ? `<div class="note">Wahana menaikkan permintaan semua properti Loonars di ${CITIES[p.city].name} hingga +15%.</div>` : ''}`;
   }
   const L = p.ledger, st = staffStats(p);
   const sea = seasonInfo(p.city, S.day);
@@ -525,18 +532,18 @@ function tabFrontDesk(p) {
   let h = `<div class="alert ${st.resep ? 'ok' : ''}">${st.resep ? `🛎️ ${st.resep} resepsionis bertugas (cakupan shift ${pct(st.resepCov)}). Check-in/out berjalan otomatis saat hari berganti, tapi kamu tetap bisa melayani sendiri.` :
     '🙋 <b>Belum ada resepsionis — kamu yang jaga Front Desk!</b> Check-in tamu yang datang & check-out tamu yang pulang sebelum hari berganti. Tamu yang tidak dilayani akan menunggu lama dan kecewa. Jeda permainan (Spasi) bila perlu.'}</div>`;
   h += `<div class="grid2"><div><div class="sec-t">Kedatangan hari ini (${arr.length})</div>`;
-  h += arr.length ? '<table class="tbl"><tr><th>Tamu</th><th>Kanal</th><th>Kamar</th><th>Malam</th><th></th></tr>' + arr.map(b => `<tr><td>${esc(b.g.name)}<small>${esc(b.g.origin)} · ${SEGMENTS[b.g.seg] ? SEGMENTS[b.g.seg].name : ''}${b.g.repeat ? ' · 🔁 repeat' : ''}${b.overbook ? ' · ⚠️ overbook' : ''}</small></td><td>${chBadge(b.ch)}</td><td>${ROOM_TYPES[b.rtype].name}</td><td>${b.n}</td><td><button class="btn sm" data-act="ci" data-b="${b.id}">Check-in</button></td></tr>`).join('') + '</table>' : '<div class="empty">Tidak ada kedatangan hari ini.</div>';
+  h += arr.length ? '<table class="tbl"><tr><th>Tamu</th><th>Kanal</th><th>Kamar</th><th>Malam</th><th></th></tr>' + arr.map(b => `<tr><td>${esc(b.g.name)}<small>${esc(b.g.origin)} · ${SEGMENTS[b.g.seg] ? SEGMENTS[b.g.seg].name : ''}${b.g.repeat ? ' · 🔁 repeat' : ''}${b.overbook ? ' · ⚠️ overbook' : ''}</small></td><td>${chBadge(b.ch)}</td><td>${unitName(p, b.rtype)}</td><td>${b.n}</td><td><button class="btn sm" data-act="ci" data-b="${b.id}">Check-in</button></td></tr>`).join('') + '</table>' : '<div class="empty">Tidak ada kedatangan hari ini.</div>';
   h += `</div><div><div class="sec-t">Keberangkatan hari ini (${dep.length})</div>`;
   h += dep.length ? '<table class="tbl"><tr><th>Tamu</th><th>Kamar</th><th>Kanal</th><th></th></tr>' + dep.map(b => `<tr><td>${esc(b.g.name)}</td><td>${b.room}</td><td>${chBadge(b.ch)}</td><td><button class="btn sm ghost" data-act="co" data-b="${b.id}">Check-out</button></td></tr>`).join('') + '</table>' : '<div class="empty">Tidak ada tamu pulang hari ini.</div>';
   h += '</div></div><div class="sec-t">Room rack</div><div class="rack">';
   for (const r of p.rooms) {
     const b = r.bid != null ? p.bookings.find(x => x.id === r.bid) : null;
-    h += `<div class="room ${r.st}"><div class="rn">${r.no}<small>${ROOM_TYPES[r.type].name}</small></div><div class="rs">${ST_LABEL[r.st]}${r.st === 'BUILD' ? ' ' + r.daysLeft + 'h' : ''}</div>${b ? `<div class="rg">${esc(b.g.name)}<small>${b.arr + b.n - S.day > 0 ? 'sisa ' + (b.arr + b.n - S.day) + ' malam' : 'pulang hari ini'} ${chBadge(b.ch)}</small></div>` : ''}<div class="rc">${bar(r.cond, r.cond < 0.6 ? '#C0392B' : '#5E8060')}</div></div>`;
+    h += `<div class="room ${r.st}"><div class="rn">${r.no}<small>${unitName(p, r.type)}</small></div><div class="rs">${ST_LABEL[r.st]}${r.st === 'BUILD' ? ' ' + r.daysLeft + 'h' : ''}</div>${b ? `<div class="rg">${esc(b.g.name)}<small>${b.arr + b.n - S.day > 0 ? 'sisa ' + (b.arr + b.n - S.day) + ' malam' : 'pulang hari ini'} ${chBadge(b.ch)}</small></div>` : ''}<div class="rc">${bar(r.cond, r.cond < 0.6 ? '#C0392B' : '#5E8060')}</div></div>`;
   }
   h += '</div>';
   const up = p.bookings.filter(b => b.st === 'R' && b.arr > S.day && b.arr <= S.day + 7).sort((a, b) => a.arr - b.arr);
   h += `<div class="sec-t">Reservasi 7 hari ke depan (${up.length})</div>`;
-  h += up.length ? '<table class="tbl"><tr><th>Tanggal</th><th>Tamu</th><th>Kanal</th><th>Tipe</th><th>Malam</th><th>Tarif/malam</th></tr>' + up.slice(0, 40).map(b => `<tr><td>${fmtDate(b.arr)}</td><td>${esc(b.g.name)}<small>${esc(b.g.origin)}</small></td><td>${chBadge(b.ch)}</td><td>${ROOM_TYPES[b.rtype].name}</td><td>${b.n}</td><td>${fmtS(b.rate)}${b.comm ? `<small>komisi ${b.comm}%</small>` : ''}</td></tr>`).join('') + '</table>' : '<div class="empty">Belum ada reservasi. Aktifkan OTA & cek harga.</div>';
+  h += up.length ? '<table class="tbl"><tr><th>Tanggal</th><th>Tamu</th><th>Kanal</th><th>Tipe</th><th>Malam</th><th>Tarif/malam</th></tr>' + up.slice(0, 40).map(b => `<tr><td>${fmtDate(b.arr)}</td><td>${esc(b.g.name)}<small>${esc(b.g.origin)}</small></td><td>${chBadge(b.ch)}</td><td>${unitName(p, b.rtype)}</td><td>${b.n}</td><td>${fmtS(b.rate)}${b.comm ? `<small>komisi ${b.comm}%</small>` : ''}</td></tr>`).join('') + '</table>' : '<div class="empty">Belum ada reservasi. Aktifkan OTA & cek harga.</div>';
   return h;
 }
 
@@ -546,7 +553,7 @@ function tabHK(p) {
   const load = vd.length + oc.length * 0.35;
   let h = `<div class="kpis">${kpi('Staf housekeeping', st.hk, 'kapasitas ±' + Math.round(st.hkCap) + ' kamar/hari')}${kpi('Beban hari ini', load.toFixed(1), vd.length + ' VD + ' + oc.length + ' stayover', load > st.hkCap ? 'warn' : '')}${kpi('Kualitas bersih', pct(st.hkQ), 'dipengaruhi moral')}${kpi('Bersihkan sendiri', (p.manualDay === S.day ? p.manualClean : 0) + '/4', 'jatah owner per hari')}</div>`;
   h += '<div class="note">Alur Loonars: tamu check-out → kamar <b>VD</b> (kotor) → housekeeping membersihkan → <b>VC</b> (siap jual) → tamu check-in → <b>OC</b>. Kamar terisi juga perlu dirapikan setiap hari (stayover). Tamu yang masuk ke kamar VD hampir pasti komplain.</div>';
-  h += `<div class="sec-t">Kamar kotor (VD) — ${vd.length}</div><div class="rack">` + (vd.length ? vd.map(r => `<div class="room VD"><div class="rn">${r.no}<small>${ROOM_TYPES[r.type].name}</small></div><button class="btn sm" data-act="clean" data-no="${r.no}">🧹 Bersihkan sendiri</button></div>`).join('') : '<div class="empty">Semua kamar bersih 👍</div>') + '</div>';
+  h += `<div class="sec-t">Kamar kotor (VD) — ${vd.length}</div><div class="rack">` + (vd.length ? vd.map(r => `<div class="room VD"><div class="rn">${r.no}<small>${unitName(p, r.type)}</small></div><button class="btn sm" data-act="clean" data-no="${r.no}">🧹 Bersihkan sendiri</button></div>`).join('') : '<div class="empty">Semua kamar bersih 👍</div>') + '</div>';
   h += `<div class="sec-t">Stayover (OC) — ${oc.length}</div><div class="note">${oc.map(r => r.no).join(', ') || '-'}</div>`;
   h += `<div class="sec-t">Out of order — ${ooo.length}</div><div class="note">${ooo.map(r => `${r.no} (selesai ${fmtDate(r.oooUntil, false)})`).join(', ') || '-'}</div>`;
   h += `<div class="sec-t">Amenities & laundry</div><div class="note">Setiap malam terisi memakai biaya langsung Rp 65 rb (listrik kamar 25 rb, laundry 35 rb, amenities 5 rb) — sama dengan COGS Loonars.</div>`;
@@ -555,15 +562,16 @@ function tabHK(p) {
 
 function tabKamar(p) {
   const T = PROP_TYPES[p.type];
-  let h = `<div class="sec-t">Bangun kamar (${p.rooms.length}/${T.maxRooms})</div><div class="cards3">`;
+  const F = locationFit(p.type, districtOf(p.city, p.district)), [fl, fc] = fitLabel(F);
+  let h = `<div class="note">Kecocokan lokasi ${T.name} di ${districtOf(p.city, p.district).name}: <span class="fit ${fc}">${fl}</span> — ${esc(fitReason(p.type, districtOf(p.city, p.district), F))}</div>`;
+  h += `<div class="sec-t">Bangun ${T.unitWord || 'kamar'} (${p.rooms.length}/${T.maxRooms})</div><div class="cards3">`;
   for (const k in ROOM_TYPES) {
-    const R = ROOM_TYPES[k];
-    h += `<div class="card"><div class="ct">${R.name}${p.concept === 'private' ? ' <small>+ private pool</small>' : ''}</div><div class="note">Biaya ${fmtS(R.build + (p.concept === 'private' ? PRIVATE_POOL.build : 0))} · ${R.days} hari</div><div class="note">Harga wajar ±${fmtS(fairPrice(p, k))}/malam</div><button class="btn sm" data-act="addRoom" data-type="${k}" ${p.rooms.length >= T.maxRooms ? 'disabled' : ''}>+ Bangun</button></div>`;
+    h += `<div class="card"><div class="ct">${unitName(p, k)}${p.concept === 'private' ? ' <small>+ private pool</small>' : ''}</div><div class="note">Biaya ${fmtS(unitCost(p, k))} · ${unitDays(p, k)} hari</div><div class="note">Harga wajar ±${fmtS(fairPrice(p, k))}/malam</div><button class="btn sm" data-act="addRoom" data-type="${k}" ${p.rooms.length >= T.maxRooms ? 'disabled' : ''}>+ Bangun</button></div>`;
   }
   h += '</div><div class="sec-t">Daftar kamar</div><table class="tbl"><tr><th>No</th><th>Tipe</th><th>Status</th><th>Kondisi</th><th>Pemilik unit</th><th></th></tr>';
   const owners = []; for (const i of p.investors) for (let u = 0; u < i.units; u++) owners.push(i.name);
   p.rooms.forEach((r, idx) => {
-    h += `<tr><td>${r.no}</td><td>${ROOM_TYPES[r.type].name}</td><td><span class="s ${r.st}">${ST_LABEL[r.st]}${r.st === 'BUILD' ? ' (' + r.daysLeft + ' hari)' : ''}</span></td><td style="width:120px">${bar(r.cond, r.cond < 0.6 ? '#C0392B' : '#5E8060')}</td><td>${p.mode === 'operator' ? 'Pemilik properti' : esc(owners[idx] || 'Loonars')}</td><td>${r.st !== 'BUILD' && r.cond < 0.9 ? `<button class="btn sm ghost" data-act="renov" data-no="${r.no}">Renovasi ${fmtS(ROOM_TYPES[r.type].build * 0.12)}</button>` : ''}</td></tr>`;
+    h += `<tr><td>${r.no}</td><td>${unitName(p, r.type)}</td><td><span class="s ${r.st}">${ST_LABEL[r.st]}${r.st === 'BUILD' ? ' (' + r.daysLeft + ' hari)' : ''}</span></td><td style="width:120px">${bar(r.cond, r.cond < 0.6 ? '#C0392B' : '#5E8060')}</td><td>${p.mode === 'operator' ? 'Pemilik properti' : esc(owners[idx] || 'Loonars')}</td><td>${r.st !== 'BUILD' && r.cond < 0.9 ? `<button class="btn sm ghost" data-act="renov" data-no="${r.no}">Renovasi ${fmtS(ROOM_TYPES[r.type].build * 0.12)}</button>` : ''}</td></tr>`;
   });
   h += '</table><div class="sec-t">Fasilitas</div><div class="cards3">';
   for (const k in FACILITIES) {
@@ -582,7 +590,7 @@ function tabHarga(p) {
   let h = '<div class="sec-t">Harga per malam (hari biasa)</div><table class="tbl"><tr><th>Tipe</th><th>Harga kamu</th><th>Nilai wajar</th><th>Posisi</th><th>Kamar</th></tr>';
   for (const k in ROOM_TYPES) {
     const fair = fairPrice(p, k), r = p.prices[k] / fair;
-    h += `<tr><td>${ROOM_TYPES[k].name}</td><td><input type="number" step="5000" value="${p.prices[k]}" data-chg="price" data-k="${k}" class="inp"></td><td>${fmtS(fair)}</td><td>${r > 1.15 ? '🔴 kemahalan' : r > 1.03 ? '🟡 premium' : r < 0.85 ? '🔵 murah' : '🟢 wajar'} ${pct(r)}</td><td>${typeCap(p, k)}</td></tr>`;
+    h += `<tr><td>${unitName(p, k)}</td><td><input type="number" step="5000" value="${p.prices[k]}" data-chg="price" data-k="${k}" class="inp"></td><td>${fmtS(fair)}</td><td>${r > 1.15 ? '🔴 kemahalan' : r > 1.03 ? '🟡 premium' : r < 0.85 ? '🔵 murah' : '🟢 wajar'} ${pct(r)}</td><td>${typeCap(p, k)}</td></tr>`;
   }
   h += `</table><div class="grid2"><div><label class="lbl">Kenaikan weekend (Jumat–Sabtu): <b>${p.weekendPct}%</b></label><input type="range" min="0" max="60" step="5" value="${p.weekendPct}" data-chg="wk">
     <label class="lbl">Kenaikan high season (libur sekolah, Lebaran, Natal–Tahun Baru): <b>${p.seasonPct || 0}%</b></label><input type="range" min="0" max="100" step="5" value="${p.seasonPct || 0}" data-chg="sea"></div>
@@ -601,13 +609,15 @@ function tabHarga(p) {
 
 function tabStaf(p) {
   const n = sellableRooms(p).length || p.rooms.length;
-  const rec = { resepsionis: 3, hk: Math.max(1, Math.ceil(n / 7)), security: 2, teknisi: n >= 6 ? 1 : 0, cook: (p.facilities.breakfast || p.facilities.cafe) ? 1 : 0, manager: S.props.length > 1 || n > 10 ? 1 : 0, marketing: 0, revenue: 0, operator: p.type === 'wahana' ? 4 : 0 };
-  const roles = p.type === 'wahana' ? ['operator', 'security', 'teknisi', 'manager', 'marketing'] : ['resepsionis', 'hk', 'security', 'teknisi', 'cook', 'manager', 'marketing', 'revenue'];
+  const rec = { resepsionis: 3, hk: Math.max(1, Math.ceil(n / 7)), security: 2, teknisi: n >= 6 ? 1 : 0, cook: (p.facilities.breakfast || p.facilities.cafe) ? 1 : 0, manager: S.props.length > 1 || n > 10 ? 1 : 0, marketing: 0, revenue: 0, operator: isAttr(p) ? 4 : 0 };
+  if (isAttr(p)) { const A = PROP_TYPES[p.type].attraction; rec.operator = Math.max(2, Math.ceil((p.wahana.potential || A.perOp * 2) * 1.3 / A.perOp)); }
+  const roles = isAttr(p) ? ['operator', 'security', 'teknisi', 'manager', 'marketing'] : ['resepsionis', 'hk', 'security', 'teknisi', 'cook', 'manager', 'marketing', 'revenue'];
   const payroll = p.staff.reduce((a, s) => a + salaryOf(s), 0);
   let h = `<div class="note">Struktur staf villa Loonars (10 kamar): 2 cleaning service, 3 resepsionis, 2 security. Gaji naik ±6,5% tiap Januari mengikuti UMK; THR wajib sebelum Lebaran. Total gaji di properti ini: <b>${fmtS(payroll)}/bulan</b>.</div><table class="tbl"><tr><th>Peran</th><th>Jumlah</th><th>Saran</th><th>Gaji standar</th><th>Rekrut</th></tr>`;
   for (const role of roles) {
     const R = STAFF_ROLES[role], c = staffCount(p, role);
-    h += `<tr><td>${R.icon} <b>${R.name}</b><small>${R.desc}</small></td><td>${c}</td><td>${rec[role] || '-'} ${c < (rec[role] || 0) ? '⚠️' : ''}</td><td>${fmtS(R.salary * S.wageIndex)}</td><td><select id="lvl-${role}" class="inp sm">${Object.entries(SALARY_LEVELS).map(([k, v]) => `<option value="${k}" ${k === 'standar' ? 'selected' : ''}>${v.name} (×${v.mult})</option>`).join('')}</select> <button class="btn sm" data-act="hire" data-role="${role}">+ Rekrut</button></td></tr>`;
+    const nm = role === 'operator' && isAttr(p) ? PROP_TYPES[p.type].attraction.crew : R.name, ds0 = role === 'operator' && isAttr(p) ? `Melayani ±${PROP_TYPES[p.type].attraction.perOp} pengunjung/hari.` : R.desc;
+    h += `<tr><td>${R.icon} <b>${nm}</b><small>${ds0}</small></td><td>${c}</td><td>${rec[role] || '-'} ${c < (rec[role] || 0) ? '⚠️' : ''}</td><td>${fmtS(R.salary * S.wageIndex)}</td><td><select id="lvl-${role}" class="inp sm">${Object.entries(SALARY_LEVELS).map(([k, v]) => `<option value="${k}" ${k === 'standar' ? 'selected' : ''}>${v.name} (×${v.mult})</option>`).join('')}</select> <button class="btn sm" data-act="hire" data-role="${role}">+ Rekrut</button></td></tr>`;
   }
   h += '</table><div class="sec-t">Tim</div>';
   if (!p.staff.length) h += '<div class="empty">Belum ada staf. Kamu mengurus semuanya sendiri.</div>';
@@ -689,9 +699,12 @@ function tabKontrak(p) {
 }
 
 function tabWahana(p) {
-  const W = p.wahana;
-  let h = `<div class="kpis">${kpi('Harga tiket', fmtS(W.ticket))}${kpi('Pengunjung hari ini', W.visitors || 0)}${kpi('Potensi pengunjung', W.potential || 0)}${kpi('Operator', staffCount(p, 'operator'), 'melayani ' + staffCount(p, 'operator') * 250 + '/hari')}</div>
-    <label class="lbl">Harga tiket</label><input type="number" class="inp" step="5000" value="${W.ticket}" data-chg="ticket"><div class="note">Harga acuan pasar ±Rp 60 rb. Pengunjung juga belanja F&B ±Rp 25 rb.</div><div class="sec-t">Wahana</div><div class="cards3">`;
+  const W = p.wahana, A = PROP_TYPES[p.type].attraction, d = districtOf(p.city, p.district), F = locationFit(p.type, d), [fl, fc] = fitLabel(F);
+  let h = `<div class="kpis">${kpi(A.priceWord, fmtS(W.ticket))}${kpi('Pengunjung hari ini', W.visitors || 0)}${kpi('Potensi pengunjung', W.potential || 0)}${kpi(A.crew, staffCount(p, 'operator'), 'melayani ' + staffCount(p, 'operator') * A.perOp + '/hari')}</div>
+    <div class="note">Kecocokan lokasi: <span class="fit ${fc}">${fl}</span> — ${esc(fitReason(p.type, d, F))}</div>
+    <label class="lbl">${A.priceWord}</label><input type="number" class="inp" step="5000" value="${W.ticket}" data-chg="ticket"><div class="note">Acuan pasar ±${fmtS(A.ref * (S.priceIndex || 1))}.${A.fnb ? ` Pengunjung juga belanja F&B ±${fmtS(A.fnb)}.` : ''} Biaya bahan/operasional ±${fmtS(A.cogs)} per pengunjung.</div>`;
+  if (!A.rides) return h;
+  h += `<div class="sec-t">Wahana</div><div class="cards3">`;
   for (const k in WAHANA_RIDES) {
     const R = WAHANA_RIDES[k], has = W.rides.includes(k);
     h += `<div class="card ${has ? 'has' : ''}"><div class="ct">${R.icon} ${R.name}</div><div class="note">Kapasitas ${R.cap}/hari · daya tarik +${Math.round(R.attract * 100)}</div>${has ? '<div class="note">✅ Beroperasi</div>' : `<button class="btn sm" data-act="ride" data-k="${k}">Bangun ${fmtS(R.cost)}</button>`}</div>`;
@@ -831,8 +844,8 @@ function renderIntro() {
 
 // ---------------- mentor dinamis ----------------
 function mentorTip() {
-  if (!S.props.length) return { title: 'Langkah 1 — Pilih lahan', text: 'Ketuk kavling bertanda <b>SEWA</b> di peta Jogja untuk membangun villa pertama: <b>Loonars Private Living</b>, villa dengan private pool di tiap kamar. <b>Mlati</b> (Sleman) adalah lokasi asli Loonars Private Living: tenang, dekat Jl. Magelang. Kaliurang sejuk & ramai keluarga saat weekend; Prawirotaman banyak turis asing; Kulon Progo lahannya murah.' };
-  const p = S.props.find(x => x.type !== 'wahana') || S.props[0];
+  if (!S.props.length) return { title: 'Langkah 1 — Pilih lahan', text: 'Ketuk kavling bertanda <b>SEWA</b> di peta Jogja untuk membangun usaha pertamamu. Bebas: villa (konsep asli <b>Loonars Private Living</b> dengan private pool), glamping, homestay, hostel, kafe, jeep tour, beach club, agrowisata, resort atau wahana. Tiap kartu menampilkan <b>kecocokan lokasi</b> & studi kelayakan — salah tempat bisa rugi. <b>Mlati</b> (Sleman) adalah lokasi asli Loonars Private Living: tenang, dekat Jl. Magelang. Kaliurang sejuk & ramai keluarga saat weekend; Prawirotaman banyak turis asing; Kulon Progo lahannya murah.' };
+  const p = S.props.find(x => !isAttr(x)) || S.props[0];
   const otas = OTA_KEYS.filter(k => p.channels[k]).length;
   if (S.decisions.length) return { title: 'Ada tamu yang menunggu keputusanmu', text: 'Tangani komplain di pojok kanan atas. Respons cepat & tepat menjaga rating. Rekrut <b>Manager Properti</b> agar komplain ditangani otomatis.' };
   if (p.rooms.length === 0) return { title: 'Langkah 2 — Bangun kamar', text: `Buka <b>${esc(p.name)}</b> → tab <b>Kamar & Fasilitas</b>. Bangun 3–4 kamar Standard dulu agar kas tetap aman. Kamar baru bisa dijual setelah bangunan inti selesai.` };
@@ -898,7 +911,7 @@ function renderWorld(tab) {
   });
   h += '</table></div>';
   // pesaing di distrik yang sama
-  const mine = S.props.filter(p => p.type !== 'wahana' && isOperating(p));
+  const mine = S.props.filter(p => !isAttr(p) && isOperating(p));
   const comp = mine.map(p => ({ p, n: MP.rivalsIn(p.city, p.district).length, f: MP.compFactor(p) })).filter(x => x.n);
   if (comp.length) h += '<div class="sec-t">⚔️ Persaingan di distrikmu</div>' + comp.map(x => `<div class="row"><span>${esc(x.p.name)} — ${x.n} pesaing</span><b>porsi permintaan ${pct(x.f)}</b></div>`).join('') + '<div class="note">Turunkan harga atau naikkan rating untuk merebut lebih banyak tamu dari pesaing.</div>';
   return h;

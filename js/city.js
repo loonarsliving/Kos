@@ -349,7 +349,7 @@ function makeStreet(did, entry) {
   for (let y = 0; y < h; y++) { S_(0, y); S_(w - 1, y); }
   const furn = [], objs = [], entries = {};
   // slot bangunan: villa milik pemain di distrik ini mengisi slot dulu
-  const mine = S.props.filter(p => p.city === cityId && p.district === did && p.type !== 'wahana');
+  const mine = S.props.filter(p => p.city === cityId && p.district === did);
   const slots = th.shops.slice();
   const order = [1, 6, 3, 4, 0, 7, 2, 5];
   mine.slice(0, 8).forEach((p, i) => { slots[order[i]] = 'mine:' + p.id; });
@@ -360,6 +360,17 @@ function makeStreet(did, entry) {
     const x0 = 1 + i * 4;
     if (String(sp).startsWith('mine:')) {
       const p = P(sp.slice(5));
+      if (isAttr(p)) {
+        const T = PROP_TYPES[p.type];
+        builds.push([p.type === 'cafe' ? 'cafe' : 'ruko', p.name, x0]);
+        objs.push({ x: (x0 + 2) * TILE, y: 4 * TILE + 6, r: 18, icon: T.icon, label: p.name, talk: () => {
+          const W_ = p.wahana || {}, [fl] = fitLabel(fitOf(p)), op = staffCount(p, 'operator');
+          const txt = p.coreDaysLeft > 0 ? `${p.name} masih dibangun, ${p.coreDaysLeft} hari lagi.`
+            : `${T.name} “${p.name}”: hari ini ${W_.visitors || 0} pengunjung dari potensi ±${W_.potential || 0}. Kecocokan lokasi: ${fl}. ${T.attraction.crew}: ${op}.${!op ? ' Belum ada kru — usaha ini tidak beroperasi!' : ''}${(W_.potential || 0) > (W_.visitors || 0) * 1.2 && op ? ' Antrean panjang — tambah kru!' : ''}${fitOf(p) < 0.6 ? ' Sepi... tempat ini kurang cocok untuk usaha ini.' : ''}`;
+          Walk.say([{ who: { name: 'Papan info', emoji: T.icon }, text: txt }]);
+        } });
+        return;
+      }
       builds.push(['villa', p.name, x0]);
       objs.push({ x: (x0 + 2) * TILE, y: 4 * TILE + 6, r: 18, icon: '🏡', label: p.name, talk: () => { Walk.pid = p.id; Walk.go('lobby', 'fromStreet'); } });
       entries['villa:' + p.id] = { x: (x0 + 2) * TILE, y: 5 * TILE + 8, face: 'd' };
@@ -421,7 +432,7 @@ function marketInfo(cityId, d) {
   const season = seasonInfo(cityId, S.day);
   let ev = 1, evName = null;
   for (const e of S.events) if (S.day >= e.from && S.day <= e.to && ((e.scope === 'city' && e.key === cityId) || (e.scope === 'district' && e.key === cityId + ':' + d.id))) { ev *= e.mult; if (e.label) evName = e.label; }
-  const mineRooms = S.props.filter(p => p.city === cityId && p.district === d.id && p.type !== 'wahana').reduce((a, p) => a + sellableRooms(p).length, 0);
+  const mineRooms = S.props.filter(p => p.city === cityId && p.district === d.id && !isAttr(p)).reduce((a, p) => a + sellableRooms(p).length, 0);
   const rivals = (typeof MP !== 'undefined' && MP.on) ? MP.rivalsIn(cityId, d.id) : [];
   const rivalRooms = rivals.reduce((a, r) => a + r.rooms, 0);
   const third = genCityMap(cityId).plots.filter(p => p.district === d.id && (S.plots[p.id] || {}).status === 'thirdparty').length * 10;
@@ -466,7 +477,7 @@ function makePersona(seed, map, fixedKind) {
   const chs = Object.keys(CHANNELS).map(k => [k, CHANNELS[k].w * (foreign ? CHANNELS[k].frg : CHANNELS[k].dom)]);
   const ch = (() => { let s = chs.reduce((a, c) => a + c[1], 0), x = r() * s; for (const [k, v] of chs) { x -= v; if (x <= 0) return k; } return 'traveloka'; })();
   const likes = LIKES[seg || 'pasangan'], like = likes[Math.floor(r() * likes.length)];
-  const ownCity = S.props.filter(p => p.city === cityId && p.type !== 'wahana' && isOperating(p));
+  const ownCity = S.props.filter(p => p.city === cityId && !isAttr(p) && isOperating(p));
   const ownRooms = ownCity.reduce((a, p) => a + sellableRooms(p).length, 0);
   const aware = r() < clamp(0.06 + S.brand / 170 + ownRooms / 150 + (kind === 'warga' || kind === 'ojol' || kind === 'becak' ? 0.15 : 0), 0.04, 0.92);
   const stayLoonars = (kind === 'turis' || kind === 'asing') && ownCity.length && r() < clamp(ownRooms / 260 * (S.brand / 50), 0, 0.35) ? ownCity[Math.floor(r() * ownCity.length)].id : null;
@@ -605,7 +616,7 @@ Object.assign(Walk, {
   askBrand(n, who) {
     const per = n.per; n.asked.brand = true;
     const cityId = this.map.city;
-    const own = S.props.filter(p => p.city === cityId && p.type !== 'wahana' && isOperating(p));
+    const own = S.props.filter(p => p.city === cityId && !isAttr(p) && isOperating(p));
     let t, sad = false;
     if (!per.aware) t = per.foreign ? `Loonars? Hmm… belum pernah dengar. Apa itu?` : `Loonars? Belum pernah dengar, ${this.sir()}. Hotel baru ya?`;
     else if (!own.length) t = `Pernah lihat Loonars di Instagram. Tapi di ${CITIES[cityId].short} belum ada villanya, kan?`;
@@ -636,7 +647,7 @@ Object.assign(Walk, {
     const ok = S.promoDay[k] <= 6;
     if (ok) S.brand = clamp(S.brand + 0.15, 0, 100);
     per.aware = true; this.rec(n, { a: 1, pr: 1 });
-    const own = S.props.find(p => p.city === this.map.city && p.type !== 'wahana');
+    const own = S.props.find(p => p.city === this.map.city && !isAttr(p));
     const interest = per.budget && own ? (own.prices.standard <= per.budget ? `Wah, menarik! Nanti saya cek di ${chName(per.ch)}. 👍` : 'Bagus ya, tapi kayaknya di atas budget saya. Nanti saya kabari teman.') : 'Oh begitu, menarik! Nanti saya cerita ke teman-teman.';
     this.say([{ who, text: interest + (ok ? ' (brand +0,15)' : ' (sudah terlalu banyak promosi hari ini)') }, this.walkerMenu(n, who)]);
     return true;
@@ -653,7 +664,7 @@ Object.assign(Walk, {
     const cnt = key => { const m = {}; for (const e of rows) if (e[key]) m[e[key]] = (m[e[key]] || 0) + 1; return Object.entries(m).sort((a, b) => b[1] - a[1]); };
     const wants = cnt('w'), chs = cnt('ch'), likes = cnt('l');
     const aw = rows.filter(e => e.a != null), awPct = aw.length ? aw.filter(e => e.a).length / aw.length : null;
-    const own = S.props.filter(p => p.city === cityId && p.type !== 'wahana');
+    const own = S.props.filter(p => p.city === cityId && !isAttr(p));
     const myPrice = own.length ? avg(own.map(p => p.prices.standard)) : null;
     const budgets = rows.filter(e => e.b).map(e => e.b);
     const fit = myPrice && budgets.length ? budgets.filter(b => b >= myPrice).length / budgets.length : null;
@@ -673,7 +684,7 @@ Object.assign(Walk, {
     const opts = [];
     if (cityId === 'jogja' && this.map.id !== 'tugu') opts.push({ t: '🗼 Tugu & Malioboro', fn: () => { this.go('tugu', 'halte'); } });
     for (const d of C.districts) if (d.id !== this.map.did && !(cityId === 'jogja' && d.id === 'malioboro')) opts.push({ t: '📍 ' + d.name, fn: () => { this.go('street:' + d.id, 'halte'); } });
-    for (const p of S.props.filter(p => p.city === cityId && p.type !== 'wahana')) opts.push({ t: '🏡 ' + p.name, fn: () => { this.pid = p.id; this.go('lobby', 'start'); } });
+    for (const p of S.props.filter(p => p.city === cityId && !isAttr(p))) opts.push({ t: '🏡 ' + p.name, fn: () => { this.pid = p.id; this.go('lobby', 'start'); } });
     opts.push({ t: 'Batal', ghost: true });
     this.say({ who: { name: cityId === 'jogja' ? 'Halte Trans Jogja' : 'Halte bus', emoji: '🚏' }, text: 'Mau ke mana? Bus datang tiap 10 menit.', choices: opts });
   },

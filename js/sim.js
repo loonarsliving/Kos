@@ -44,7 +44,8 @@ function createProperty(o) {
   };
   for (const k in ROOM_TYPES) p.prices[k] = Math.round(refADR(d) * ROOM_TYPES[k].mult * T.adrMult / 5000) * 5000;
   if (o.type === 'resort') { p.facilities.pool = true; p.facilities.cafe = true; p.facilities.parkir = true; p.facilities.wifi = true; }
-  if (o.type === 'wahana') p.wahana = { ticket: 75000, rides: ['bianglala'], visitors: 0 };
+  if (isAttrType(o.type)) p.wahana = { ticket: T.attraction.ticket, rides: o.type === 'wahana' ? ['bianglala'] : [], visitors: 0 };
+  if (o.type === 'glamping' || o.type === 'agro') p.facilities.parkir = true;
   S.props.push(p);
   return p;
 }
@@ -116,9 +117,10 @@ function priceMod(p, day) {
   return m;
 }
 function facilityFair(p) { let f = 0; for (const k in p.facilities) if (p.facilities[k] && FACILITIES[k]) f += FACILITIES[k].fair; return f; }
+function fitOf(p) { return locationFit(p.type, districtOf(p.city, p.district)); }
 function fairPrice(p, type) {
   const d = districtOf(p.city, p.district);
-  return refADR(d) * ROOM_TYPES[type].mult * PROP_TYPES[p.type].adrMult * (p.concept === 'private' ? PRIVATE_POOL.fairMult : 1) * (1 + facilityFair(p)) * (0.85 + 0.15 * avgCond(p));
+  return clamp(0.8 + 0.2 * fitOf(p), 0.7, 1.15) * refADR(d) * ROOM_TYPES[type].mult * PROP_TYPES[p.type].adrMult * (p.concept === 'private' ? PRIVATE_POOL.fairMult : 1) * (1 + facilityFair(p)) * (0.85 + 0.15 * avgCond(p));
 }
 function priceFor(p, type, night) {
   const hs = seasonInfo(p.city, night).s >= 1.3 ? 1 + (p.seasonPct || 0) / 100 : 1;
@@ -212,12 +214,14 @@ function addBooking(p, g, ch, type, arr, n, opts = {}) {
   return b;
 }
 
+const SEG_BY_TYPE = { hostel: { backpacker: 4, keluarga: 0.2, bisnis: 0.5 }, glamping: { pasangan: 1.8, keluarga: 1.4, bisnis: 0.2 }, homestay: { backpacker: 1.6, keluarga: 1.2 }, resort: { keluarga: 1.3, pasangan: 1.3, backpacker: 0.3 } };
 function genDemand(p, d) {
   const dist = districtOf(p.city, p.district);
   const types = {};
   for (const r of sellableRooms(p)) types[r.type] = (types[r.type] || 0) + 1;
   if (!Object.keys(types).length) return;
   const base = baseDemandFactor(p);
+  const fitF = Math.pow(fitOf(p), 1.5);
   const otaCount = OTA_KEYS.filter(k => p.channels[k]).length;
   for (let k = 1; k <= 30; k++) {
     const t = d + k;
@@ -225,13 +229,14 @@ function genDemand(p, d) {
     for (const type in types) {
       const price = priceFor(p, type, t), fair = fairPrice(p, type);
       const pf = clamp(Math.exp(-1.7 * (price / fair - 1)), 0.06, 2.6);
-      const occT = dist.baseOcc * 1.3 * sea * dw * ev * base * pf;
+      const occT = dist.baseOcc * 1.3 * sea * dw * ev * base * pf * fitF;
       const lam = types[type] * occT / 2.2 * LEAD[k];
       const n = poisson(lam);
       for (let i = 0; i < n; i++) {
         p.ledger.reqs++;
         const wkd = isWeekendNight(t);
-        const seg = wpick(Object.keys(SEGMENTS).map(s => [s, SEGMENTS[s].w * (wkd ? SEGMENTS[s].wkd : (2 - SEGMENTS[s].wkd))]));
+        const segAdj = SEG_BY_TYPE[p.type] || {};
+        const seg = wpick(Object.keys(SEGMENTS).map(s => [s, SEGMENTS[s].w * (segAdj[s] || 1) * (wkd ? SEGMENTS[s].wkd : (2 - SEGMENTS[s].wkd))]));
         const SG = SEGMENTS[seg];
         const los = ri(SG.los[0], SG.los[1]);
         // tamu sensitif harga menolak jika terlalu mahal untuk segmennya
@@ -461,10 +466,10 @@ function simProperty(p, d) {
   }
   for (const r of p.rooms) if (r.st === 'BUILD') {
     r.daysLeft--;
-    if (r.daysLeft <= 0 && p.coreDaysLeft <= 0) { r.st = 'VC'; r.cleanQ = 0.95; addLog(`🛏️ Kamar ${r.no} (${ROOM_TYPES[r.type].name}) di ${p.name} siap dijual.`, 'good', p.id); }
+    if (r.daysLeft <= 0 && p.coreDaysLeft <= 0) { r.st = 'VC'; r.cleanQ = 0.95; addLog(`🛏️ Kamar ${r.no} (${unitName(p, r.type)}) di ${p.name} siap dijual.`, 'good', p.id); }
   }
   if (p.coreDaysLeft > 0) return;
-  if (p.type === 'wahana') { simWahana(p, d); return; }
+  if (isAttr(p)) { simWahana(p, d); return; }
   const sell = sellableRooms(p);
   if (!sell.length) return;
   if (p.openedDay == null) { p.openedDay = d; addLog(`🎉 ${p.name} resmi beroperasi!`, 'good', p.id); }
@@ -600,6 +605,14 @@ function autoPrice(p, d) {
 // ---------------------------------------------------------------------
 // Wahana bermain
 // ---------------------------------------------------------------------
+const ATTR_REVIEWS = {
+  wahana: [['Seru banget buat anak-anak!', 'Wahananya lengkap, worth it.', 'Liburan keluarga yang menyenangkan.'], ['Lumayan untuk mengisi akhir pekan.', 'Oke, tapi antre agak lama.'], ['Antrean panjang sekali, petugas kurang.', 'Tiket mahal, wahana sedikit.', 'Kurang terawat.']],
+  cafe: [['Kopinya enak, tempatnya instagramable!', 'View-nya juara, betah nongkrong.'], ['Lumayan buat nugas.', 'Enak, tapi agak ramai.'], ['Pesanan lama banget datangnya.', 'Mahal untuk rasanya.']],
+  jeep: [['Lava tour paling seru! Driver-nya asik.', 'Wajib coba kalau ke Merapi!'], ['Seru, tapi debunya banyak.', 'Oke lah, rutenya standar.'], ['Nunggu jeep lama sekali.', 'Mahal, rutenya pendek.']],
+  beachclub: [['Sunset-nya luar biasa, cocktail enak!', 'Daybed nyaman, view laut cantik.'], ['Oke, tapi minimum spend lumayan.', 'Musiknya asik.'], ['Antre daybed lama, pelayan kurang.', 'Kemahalan untuk fasilitasnya.']],
+  agro: [['Anak-anak senang petik buah & main lumpur!', 'Outbound-nya seru, cocok buat rombongan.'], ['Lumayan untuk edukasi anak.', 'Oke, tapi panas.'], ['Pemandunya kurang, banyak menunggu.', 'Kurang terawat.']],
+};
+function avgCondAttr(p) { return p.cond == null ? 1 : p.cond; }
 function simWahana(p, d) {
   if (p.openedDay == null) { p.openedDay = d; addLog(`🎡 ${p.name} dibuka untuk umum!`, 'good', p.id); }
   const city = CITIES[p.city];
@@ -608,24 +621,27 @@ function simWahana(p, d) {
   const sea = seasonInfo(p.city, d).s;
   const w = dow(d);
   const wk = (w === 0 || w === 6) ? 1.9 : 0.65;
+  const A = PROP_TYPES[p.type].attraction, fit = fitOf(p);
   let attract = 0, cap = 0;
-  for (const k of W.rides) { attract += WAHANA_RIDES[k].attract; cap += WAHANA_RIDES[k].cap; }
-  const pf = clamp(Math.exp(-1.2 * (W.ticket / (60000 * (S.priceIndex || 1)) - 1)), 0.1, 2);
-  const potential = city.tourism * sea * wk * attract * pf * ratingF(p) * eventMult(p, d) * (0.9 + S.brand / 500) * 0.9;
-  const opCap = st.op * 250;
+  if (A.rides) for (const k of W.rides) { attract += WAHANA_RIDES[k].attract; cap += WAHANA_RIDES[k].cap; }
+  else { attract = 0.6; cap = A.perOp * 40; }
+  const pf = clamp(Math.exp(-1.2 * (W.ticket / (A.ref * (S.priceIndex || 1)) - 1)), 0.1, 2);
+  const demandBase = A.rides ? city.tourism * attract * fit : A.base * (city.tourism / 1300) * fit * fit;
+  const potential = demandBase * sea * wk * pf * ratingF(p) * eventMult(p, d) * (0.9 + S.brand / 500) * 0.9 * (0.75 + 0.25 * avgCondAttr(p));
+  const opCap = st.op * A.perOp;
   const served = Math.round(Math.min(potential, cap, opCap));
   const queue = potential > opCap ? 1 - opCap / Math.max(1, potential) : 0;
   W.visitors = served; W.potential = Math.round(potential); W.queue = queue;
   const L = p.ledger;
-  const tix = served * W.ticket, fnb = served * 25000;
-  L.gross += tix; L.extra += fnb; L.cogs += served * 12000; L.visitors += served;
-  addCash(tix + fnb - served * 12000);
-  const nrev = poisson(served / 450);
+  const tix = served * W.ticket, fnb = served * A.fnb;
+  L.gross += tix; L.extra += fnb; L.cogs += served * A.cogs; L.visitors += served;
+  addCash(tix + fnb - served * A.cogs);
+  const nrev = poisson(served / (A.rides ? 450 : 60));
   for (let i = 0; i < nrev; i++) {
-    const sc = clamp(4.0 + (attract - 0.6) * 0.9 - queue * 2.2 + (60000 - W.ticket) / 60000 * 0.7 + (st.mgr ? 0.1 : 0) + gauss() * 0.5, 1, 5);
+    const sc = clamp(4.0 + (attract - 0.6) * 0.9 - queue * 2.2 + (A.ref - W.ticket) / A.ref * 0.7 + (st.mgr ? 0.1 : 0) + (fit - 1) * 0.4 + gauss() * 0.5, 1, 5);
     const g = makeGuest(districtOf(p.city, p.district), 'keluarga');
-    const txt = sc >= 4.3 ? pick(['Seru banget buat anak-anak!', 'Wahananya lengkap, worth it.', 'Liburan keluarga yang menyenangkan.']) :
-      sc < 3 ? pick(['Antrean panjang sekali, petugas kurang.', 'Tiket mahal, wahana sedikit.', 'Kurang terawat.']) : pick(['Lumayan untuk mengisi akhir pekan.', 'Oke, tapi antre agak lama.']);
+    const TX = ATTR_REVIEWS[p.type] || ATTR_REVIEWS.wahana;
+    const txt = sc >= 4.3 ? pick(TX[0]) : sc < 3 ? pick(TX[2]) : pick(TX[1]);
     postReview(p, { g, ch: 'google', clean: 1, cleanN: 1, serv: 1, servN: 1, room: '-' }, sc, [txt]);
   }
   if (!st.op && d % 7 === 0) addLog(`🎢 ${p.name} tidak beroperasi: belum ada Operator Wahana!`, 'bad', p.id);
@@ -637,14 +653,14 @@ function simWahana(p, d) {
 function fixedCosts(p, factor) {
   const T = PROP_TYPES[p.type];
   const f = {};
-  const scale = p.type === 'villa' ? clamp(sellableRooms(p).length / 10, 0.4, 1) : T.fixedMult;
+  const scale = p.type === 'villa' ? clamp(sellableRooms(p).length / 10, 0.4, 1) : T.maxRooms ? T.fixedMult * clamp(sellableRooms(p).length / T.maxRooms, 0.4, 1) : T.fixedMult;
   f.internet = LOONARS.fixedMonthly[0].nominal * (p.type === 'villa' ? 1 : T.fixedMult);
   f.listrik = LOONARS.fixedMonthly[1].nominal * scale;
   f.cm = p.channelManager ? LOONARS.channelManagerFee : 0;
   f.fac = 0; for (const k in p.facilities) if (p.facilities[k] && FACILITIES[k]) f.fac += FACILITIES[k].monthly || 0;
   f.fac += p.rooms.filter(r => r.pool && r.st !== 'BUILD').length * PRIVATE_POOL.monthly;
   f.mkt = p.marketing || 0;
-  f.wahana = p.type === 'wahana' ? p.capex * 0.006 : 0;
+  f.wahana = isAttr(p) ? p.capex * PROP_TYPES[p.type].attraction.maint : 0;
   for (const k in f) f[k] = Math.round(f[k] * factor);
   f.total = Object.values(f).reduce((a, b) => a + b, 0);
   return f;
@@ -718,7 +734,7 @@ function closeMonth(d) {
     co.gross += rep.gross + rep.extra; co.revenue += rep.revenue; co.net += rep.net; co.take += rep.take; co.payout += rep.payout; co.topup += rep.topup;
     co.walkin += rep.walkin; co.fixed += rep.fixed.total; co.payroll += rep.payroll;
     co.props.push({ id: p.id, name: p.name, rep });
-    if (rep.occ >= 0.6 && p.type !== 'wahana') milestone('occ60');
+    if (rep.occ >= 0.6 && !isAttr(p)) milestone('occ60');
     monthlyStaff(p, rep);
     monthlyOwner(p, rep);
   }
@@ -812,7 +828,7 @@ function companyMetrics() {
   const months = first == null ? 0 : Math.floor((S.day - first) / 30);
   let sold = 0, avail = 0, rs = 0, rn = 0;
   for (const p of op) {
-    for (const r of p.reports.slice(-3)) { if (p.type !== 'wahana') { sold += r.sold; avail += r.avail; } }
+    for (const r of p.reports.slice(-3)) { if (!isAttr(p)) { sold += r.sold; avail += r.avail; } }
     rs += p.ratingSum; rn += p.ratingCount;
   }
   const occ = avail ? sold / avail : 0;
@@ -883,12 +899,12 @@ function simCompany(d) {
     for (const p of S.props) for (const s of p.staff) s.morale = Math.min(100, s.morale + 8);
   }
   // penjualan unit ke investor
-  for (const p of S.props) if (p.unitSale.active && p.mode !== 'operator' && p.type !== 'wahana') unitSaleTick(p, d);
+  for (const p of S.props) if (p.unitSale.active && p.mode !== 'operator' && !isAttr(p)) unitSaleTick(p, d);
   // tamu repeat (booking langsung via WhatsApp — tanpa komisi)
   for (const g of S.guestDB) {
     if (d - g.last < 20 || !chance(1 / 160)) continue;
     let p = P(g.prop);
-    if (!p || !isOperating(p) || p.type === 'wahana') p = S.props.find(x => x.city === g.city && isOperating(x) && x.type !== 'wahana');
+    if (!p || !isOperating(p) || p.type === 'wahana') p = S.props.find(x => x.city === g.city && isOperating(x) && !isAttr(x));
     if (!p) continue;
     const t = d + ri(5, 25), los = ri(1, 3);
     const type = Object.keys(ROOM_TYPES).find(k => canBook(p, k, t, los));
@@ -1018,16 +1034,42 @@ function leaseAndBuild(plotId, type, name, concept) {
   return { ok: true, p };
 }
 
+// Studi kelayakan kasar sebelum membangun (rumus yang sama dengan simulasi, disederhanakan)
+function feasibility(type, pl, concept) {
+  const d = districtOf(pl.city, pl.district), T = PROP_TYPES[type], fit = locationFit(type, d), city = CITIES[pl.city];
+  const lease = pl.size === 'L' ? d.leaseL : d.leaseS, pi = S.priceIndex || 1, wage = 1.8e6 * S.wageIndex;
+  const fixed = (650000 + 3e6) * (T.fixedMult || 1) + lease / 12;
+  if (T.attraction) {
+    const A = T.attraction;
+    const vis = A.rides ? Math.min(WAHANA_RIDES.bianglala.cap, city.tourism * WAHANA_RIDES.bianglala.attract * fit * 0.95) : A.base * (city.tourism / 1300) * fit * fit * 0.95;
+    const ops = Math.max(2, Math.ceil(vis * 1.9 / A.perOp));
+    const gross = vis * 30.4 * (A.ticket * pi + A.fnb - A.cogs);
+    const net = gross - (ops + 2) * wage - T.core * A.maint - fixed;
+    const capex = lease + T.core;
+    return { attr: true, fit, vis, net, capex, payback: net > 0 ? capex / net : Infinity, desc: `${ops} ${A.crew.toLowerCase()} + 2 staf` };
+  }
+  const n = type === 'villa' ? 6 : type === 'resort' ? 20 : Math.round(T.maxRooms * 0.6);
+  const fair = clamp(0.8 + 0.2 * fit, 0.7, 1.15) * refADR(d) * T.adrMult * (concept === 'private' ? PRIVATE_POOL.fairMult : 1) * (type === 'resort' ? 1.3 : 1);
+  const occ = clamp(d.baseOcc * Math.pow(fit, 1.5) * 0.9, 0.03, 0.8);
+  const sold = n * occ * 30.4;
+  const staff = type === 'homestay' ? 2 : type === 'hostel' ? 3 + Math.ceil(n / 10) : n <= 8 ? 4 : Math.ceil(n / 3) + 3;
+  const net = sold * fair * 0.85 - sold * COGS_PER_NIGHT * Math.max(0.3, T.adrMult) - staff * wage - fixed - (concept === 'private' ? n * PRIVATE_POOL.monthly : 0);
+  const unit = Math.round(ROOM_TYPES.standard.build * (T.unitMult || 1)) + (concept === 'private' ? PRIVATE_POOL.build : 0);
+  const capex = lease + T.core + n * unit;
+  return { attr: false, fit, occ, net, capex, payback: net > 0 ? capex / net : Infinity, desc: `${n} ${T.unitWord || 'kamar'} × ${fmtS(fair)}/malam, ${staff} staf` };
+}
+function unitCost(p, type) { return Math.round(ROOM_TYPES[type].build * (PROP_TYPES[p.type].unitMult || 1)) + (p.concept === 'private' ? PRIVATE_POOL.build : 0); }
+function unitDays(p, type) { return Math.max(5, Math.round(ROOM_TYPES[type].days * (PROP_TYPES[p.type].unitDays || 1))); }
 function addRoom(p, type) {
   const T = PROP_TYPES[p.type], R = ROOM_TYPES[type];
-  if (p.rooms.length >= T.maxRooms) return { ok: false, msg: `Maksimal ${T.maxRooms} kamar untuk ${T.name}.` };
-  const cost = R.build + (p.concept === 'private' ? PRIVATE_POOL.build : 0);
+  if (p.rooms.length >= T.maxRooms) return { ok: false, msg: `Maksimal ${T.maxRooms} ${T.unitWord || 'kamar'} untuk ${T.name}.` };
+  const cost = unitCost(p, type);
   if (!canAfford(cost)) return { ok: false, msg: `Kas tidak cukup (${fmtS(cost)}).` };
   addCash(-cost);
   p.roomSeq[type] = (p.roomSeq[type] || 0) + 1;
   const no = R.prefix + p.roomSeq[type];
-  p.rooms.push({ no, type, st: 'BUILD', daysLeft: R.days, cond: 1, cost, bid: null, cleanQ: 0.95, pool: p.concept === 'private' });
-  addLog(`🧱 Mulai bangun kamar ${no} (${R.name}${p.concept === 'private' ? ' + private pool' : ''}) di ${p.name}: ${fmtS(cost)}, ${R.days} hari.`, 'info', p.id);
+  p.rooms.push({ no, type, st: 'BUILD', daysLeft: unitDays(p, type), cond: 1, cost, bid: null, cleanQ: 0.95, pool: p.concept === 'private' });
+  addLog(`🧱 Mulai bangun ${T.unitWord || 'kamar'} ${no} (${unitName(p, type)}${p.concept === 'private' ? ' + private pool' : ''}) di ${p.name}: ${fmtS(cost)}, ${R.days} hari.`, 'info', p.id);
   return { ok: true };
 }
 function renovateRoom(p, r) {
@@ -1225,7 +1267,7 @@ function calendarEvents(d) {
 }
 
 function randomEvents(d) {
-  const op = S.props.filter(p => isOperating(p) && p.type !== 'wahana');
+  const op = S.props.filter(p => isOperating(p) && !isAttr(p));
   if (!op.length) return;
   if (!chance(1 / 9)) return;
   const p = pick(op);

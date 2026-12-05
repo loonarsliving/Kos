@@ -12,6 +12,8 @@ Mekanik permainan mengikuti model bisnis Loonars Private Living (repo `villa`):
 - **Tamu.** Tamu bisa komplain, memuji, menulis ulasan, dan melakukan repeat order lewat WhatsApp.
 - **Pendanaan.** Investor saham (term sheet, valuasi, dilusi), pinjaman bank, dan penjualan unit ke investor.
 - **Konsep villa.** Villa pertama adalah *Loonars Private Living*, dengan private pool di tiap kamar. Kolam pribadi menambah biaya bangun Rp 60 jt dan perawatan Rp 400 rb per kamar per bulan, tapi harga wajarnya ×1,4. Villa berikutnya boleh memilih Private Living atau *Excellent Living* (kolam komunal).
+- **Bebas pilih usaha wisata.** Tidak harus villa: di tiap lahan kamu bisa membangun villa (Private/Excellent Living), glamping, homestay, hostel backpacker, kafe wisata, jeep lava tour, resort, wahana bermain, beach club, atau agrowisata & outbound.
+- **Kecocokan lokasi.** Setiap jenis usaha punya nilai kecocokan per distrik (`LOCATION_FIT` di `data.js`): jeep laris di Kaliurang tapi sepi di Malioboro, beach club hanya hidup di Parangtritis, hostel cocok di Prawirotaman & Malioboro, glamping di daerah sejuk/alam. Kecocokan memengaruhi jumlah tamu/pengunjung (penginapan × fit^1,5, atraksi × fit²) dan harga wajar. Kartu bangun menampilkan label kecocokan, alasannya, dan studi kelayakan kasar (perkiraan laba/rugi per bulan & balik modal). Salah pilih tempat bisa membuat rugi sampai bangkrut.
 - **Ekspansi.** Akuisisi (beli atau jadi operator), ekspansi kota (Bandung, Malang–Batu, Bali, Labuan Bajo), resort, dan wahana bermain.
 
 ## Tampilan

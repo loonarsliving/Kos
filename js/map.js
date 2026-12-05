@@ -400,6 +400,8 @@ function drawPlot(g, pl, now, hover, sel) {
   } else if (p) {
     if (p.coreDaysLeft > 0) drawConstruction(g, X, Y, W, p, now);
     else if (p.type === 'wahana') drawWahana(g, X, Y, W, p, now);
+    else if (isAttr(p)) drawAttr(g, X, Y, W, p, now);
+    else if (p.type === 'glamping') drawGlamping(g, X, Y, W, p, now);
     else if (p.type === 'resort') drawResort(g, X, Y, W, p, now);
     else if (p.type === 'hotel') drawHotel(g, X, Y, W, p, true);
     else drawVilla(g, X, Y, W, p, now);
@@ -549,6 +551,73 @@ function drawWahana(g, X, Y, W, p, now) {
   for (let i = 0; i < v; i++) { g.fillStyle = ['#E74C3C', '#F1C40F', '#3498DB', '#FFF'][i % 4]; g.fillRect(X + 8 + ((i * 37 + Math.floor(now / 900) * 3) % (W - 16)), Y + 56 + ((i * 19) % 16), 2, 2); }
 }
 
+// usaha wisata non-wahana: kafe, jeep, beach club, agrowisata
+function drawAttr(g, X, Y, W, p, now) {
+  const t = p.type;
+  const ground = { cafe: '#9ACD7A', jeep: '#B79A6B', beachclub: '#F1DDA0', agro: '#86C46A' }[t] || '#7CC36B';
+  g.fillStyle = ground; g.strokeStyle = '#4A3426'; g.lineWidth = 1.5; rr(g, X + 2, Y + 2, W - 4, W - 4, 6); g.fill(); g.stroke();
+  if (t === 'cafe') {
+    drawJoglo(g, X + 6, Y + 6, W - 12, W * 0.42, '#6D4C41', '#FFF4DE');
+    for (let i = 0; i < 3; i++) {
+      const ux = X + 10 + i * (W - 20) / 3 + 4, uy = Y + W * 0.62;
+      g.fillStyle = ['#E74C3C', '#F1C40F', '#16A085'][i]; g.beginPath(); g.arc(ux, uy, 6, Math.PI, 0); g.fill();
+      g.fillStyle = '#8D6E63'; g.fillRect(ux - 0.5, uy, 1, 6); g.fillStyle = '#FFF'; g.fillRect(ux - 4, uy + 6, 8, 2);
+    }
+    const st = Math.sin(now / 300) * 1.5; g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(X + W / 2 - 1 + st, Y + 2, 2, 4);
+  } else if (t === 'jeep') {
+    g.strokeStyle = '#8C6D46'; g.lineWidth = 4; g.beginPath();
+    for (let i = 0; i <= 30; i++) { const a = i / 30 * Math.PI * 2; const x = X + W / 2 + Math.cos(a) * (W / 2 - 10), y = Y + W / 2 + 4 + Math.sin(a) * (W / 2 - 16); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.stroke();
+    g.fillStyle = '#5E7F3A'; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(X + 14 + i * (W - 28) / 3, Y + 12, 5, 0, 7); g.fill(); }
+    const n = Math.max(1, Math.min(4, p.staff ? p.staff.filter(s => s.role === 'operator').length : 1));
+    for (let i = 0; i < n; i++) {
+      const a = now / 1600 + i * Math.PI * 2 / n;
+      const x = X + W / 2 + Math.cos(a) * (W / 2 - 10), y = Y + W / 2 + 4 + Math.sin(a) * (W / 2 - 16);
+      g.fillStyle = ['#2E7D32', '#F9A825', '#C62828', '#1565C0'][i]; g.fillRect(x - 4, y - 3, 8, 6);
+      g.fillStyle = '#222'; g.fillRect(x - 4, y + 2, 2, 2); g.fillRect(x + 2, y + 2, 2, 2);
+    }
+  } else if (t === 'beachclub') {
+    g.fillStyle = '#3FA7D6'; g.fillRect(X + 3, Y + W * 0.7, W - 6, W * 0.3 - 3);
+    g.fillStyle = 'rgba(255,255,255,.7)'; const wv = Math.sin(now / 500) * 3; g.fillRect(X + 6 + wv, Y + W * 0.72, W - 16, 1.5);
+    drawJoglo(g, X + W / 2 - 20, Y + 6, 40, 22, '#A1887F', '#FFF4DE');
+    g.fillStyle = '#4FC3F7'; g.strokeStyle = '#4A3426'; g.lineWidth = 1; rr(g, X + W / 2 - 18, Y + 32, 36, 12, 3); g.fill(); g.stroke();
+    for (let i = 0; i < 4; i++) { const lx = X + 10 + i * (W - 20) / 4; g.fillStyle = '#FFFFFF'; g.fillRect(lx, Y + W * 0.6, 8, 3); g.fillStyle = '#E74C3C'; g.beginPath(); g.arc(lx + 4, Y + W * 0.58, 4, Math.PI, 0); g.fill(); }
+  } else if (t === 'agro') {
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) {
+      const x = X + 8 + c * (W - 16) / 6, y = Y + 30 + r * (W - 40) / 4;
+      g.fillStyle = r % 2 ? '#2E7D32' : '#388E3C'; g.beginPath(); g.arc(x + 4, y + 4, 4, 0, 7); g.fill();
+      if ((r + c) % 3 === 0) { g.fillStyle = r < 2 ? '#E53935' : '#FFB300'; g.fillRect(x + 3, y + 3, 2, 2); }
+    }
+    drawJoglo(g, X + 6, Y + 5, 24, 18, '#795548', '#FFF4DE');
+    g.fillStyle = '#6D4C41'; g.fillRect(X + W - 30, Y + 10, 22, 2); g.fillRect(X + W - 28, Y + 6, 2, 10); g.fillRect(X + W - 12, Y + 6, 2, 10);
+  }
+  const v = Math.min(24, Math.round((p.wahana && p.wahana.visitors || 0) / 40));
+  for (let i = 0; i < v; i++) { g.fillStyle = ['#E74C3C', '#F1C40F', '#3498DB', '#FFF'][i % 4]; g.fillRect(X + 8 + ((i * 37 + Math.floor(now / 900) * 3) % (W - 16)), Y + W * 0.5 + ((i * 19) % 12), 2, 2); }
+}
+function drawGlamping(g, X, Y, W, p, now) {
+  g.fillStyle = '#7DCB5E'; g.strokeStyle = '#4A3426'; g.lineWidth = 1.5; rr(g, X + 2, Y + 2, W - 4, W - 4, 6); g.fill(); g.stroke();
+  g.fillStyle = '#4E7F3A'; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(X + 6 + i * (W - 12) / 6, Y + 14); g.lineTo(X + 10 + i * (W - 12) / 6, Y + 4); g.lineTo(X + 14 + i * (W - 12) / 6, Y + 14); g.fill(); }
+  // api unggun
+  const fx = X + W / 2, fy = Y + W / 2 + 4;
+  g.fillStyle = '#6D4C41'; g.fillRect(fx - 5, fy + 2, 10, 2);
+  g.fillStyle = Math.sin(now / 120) > 0 ? '#FF7043' : '#FFCA28'; g.beginPath(); g.moveTo(fx - 3, fy + 2); g.lineTo(fx, fy - 5); g.lineTo(fx + 3, fy + 2); g.fill();
+  const cols = W > 70 ? 4 : 3; let i = 0;
+  for (const r of p.rooms) {
+    const cx = X + 8 + (i % cols) * ((W - 16) / cols), cy = Y + 18 + Math.floor(i / cols) * 16;
+    if (cy + 12 > Y + W - 4) break;
+    if (Math.abs(cy + 6 - fy) < 8 && Math.abs(cx + 6 - fx) < 10) { i++; continue; }
+    if (r.st === 'BUILD') drawScaffold(g, cx, cy, 12, 11);
+    else {
+      const col = r.type === 'suite' ? '#B3E5FC' : r.type === 'deluxe' ? '#C8A165' : '#FFF8E1';
+      g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.ellipse(cx + 7, cy + 12, 7, 2, 0, 0, 7); g.fill();
+      g.fillStyle = col; g.strokeStyle = '#4A3426'; g.lineWidth = 0.8; g.beginPath(); g.arc(cx + 6, cy + 11, 6, Math.PI, 0); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = r.st === 'OC' ? '#FFE27A' : '#5D4037'; g.fillRect(cx + 5, cy + 7, 2, 4);
+    }
+    i++;
+  }
+  if (!p.rooms.length) { g.fillStyle = 'rgba(0,0,0,.5)'; g.font = '700 6px Nunito'; g.textAlign = 'center'; g.fillText('belum ada tenda', X + W / 2, Y + W - 10); }
+}
+
 // properti milik owner lain (multiplayer)
 function drawRival(g, X, Y, W, rv, now, st) {
   const i = rv.info, col = rv.player.color || '#999';
@@ -606,7 +675,7 @@ function plotTip(pl) {
   const p = P(st.propId);
   if (!p) return d.name;
   if (p.coreDaysLeft > 0) return `<b>${esc(p.name)}</b><br>Sedang dibangun: ${p.coreDaysLeft} hari lagi`;
-  if (p.type === 'wahana') return `<b>${esc(p.name)}</b><br>Pengunjung hari ini: ${p.wahana.visitors || 0}<br>Rating ${propRating(p).toFixed(2)}`;
+  if (isAttr(p)) return `<b>${esc(p.name)}</b><br>Pengunjung hari ini: ${p.wahana.visitors || 0}<br>Rating ${propRating(p).toFixed(2)}`;
   const occ = p.rooms.filter(r => r.st === 'OC').length;
   return `<b>${esc(p.name)}</b><br>${occ}/${sellableRooms(p).length} kamar terisi · ⭐ ${propRating(p).toFixed(2)}<br>${p.mode === 'operator' ? 'Dikelola (operator)' : 'Milik Loonars'}`;
 }

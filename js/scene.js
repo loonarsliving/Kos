@@ -223,7 +223,7 @@ const Scene = {
     if (h.act === 'room') {
       const rm = p.rooms.find(x => x.no === h.no); if (!rm) return;
       const b = rm.bid != null ? p.bookings.find(x => x.id === rm.bid) : null;
-      UI.toast(`🚪 ${rm.no} · ${ROOM_TYPES[rm.type].name}${rm.pool ? ' + private pool' : ''} — ${ST_LABEL[rm.st]}${b ? ' · ' + esc(b.g.name) : ''}${rm.st === 'OOO' ? ' · sedang diperbaiki' : ''}${rm.st === 'BUILD' ? ' · ' + rm.daysLeft + ' hari lagi' : ''}`);
+      UI.toast(`🚪 ${rm.no} · ${unitName(p, rm.type)}${rm.pool ? ' + private pool' : ''} — ${ST_LABEL[rm.st]}${b ? ' · ' + esc(b.g.name) : ''}${rm.st === 'OOO' ? ' · sedang diperbaiki' : ''}${rm.st === 'BUILD' ? ' · ' + rm.daysLeft + ' hari lagi' : ''}`);
     }
   },
 
