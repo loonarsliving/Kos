@@ -1046,7 +1046,7 @@ function feasibility(type, pl, concept) {
     const gross = vis * 30.4 * (A.ticket * pi + A.fnb - A.cogs);
     const net = gross - (ops + 2) * wage - T.core * A.maint - fixed;
     const capex = lease + T.core;
-    return { attr: true, fit, vis, net, capex, payback: net > 0 ? capex / net : Infinity, desc: `${ops} ${A.crew.toLowerCase()} + 2 staf` };
+    return { attr: true, fit, vis, net, capex, now: capex, n: 0, unit: 0, payback: net > 0 ? capex / net : Infinity, desc: `${ops} ${A.crew.toLowerCase()} + 2 staf` };
   }
   const n = type === 'villa' ? 6 : type === 'resort' ? 20 : Math.round(T.maxRooms * 0.6);
   const fair = clamp(0.8 + 0.2 * fit, 0.7, 1.15) * refADR(d) * T.adrMult * (concept === 'private' ? PRIVATE_POOL.fairMult : 1) * (type === 'resort' ? 1.3 : 1);
@@ -1056,7 +1056,7 @@ function feasibility(type, pl, concept) {
   const net = sold * fair * 0.85 - sold * COGS_PER_NIGHT * Math.max(0.3, T.adrMult) - staff * wage - fixed - (concept === 'private' ? n * PRIVATE_POOL.monthly : 0);
   const unit = Math.round(ROOM_TYPES.standard.build * (T.unitMult || 1)) + (concept === 'private' ? PRIVATE_POOL.build : 0);
   const capex = lease + T.core + n * unit;
-  return { attr: false, fit, occ, net, capex, payback: net > 0 ? capex / net : Infinity, desc: `${n} ${T.unitWord || 'kamar'} × ${fmtS(fair)}/malam, ${staff} staf` };
+  return { attr: false, fit, occ, net, capex, now: lease + T.core, n, unit, payback: net > 0 ? capex / net : Infinity, desc: `${n} ${T.unitWord || 'kamar'} × ${fmtS(fair)}/malam, ${staff} staf` };
 }
 function unitCost(p, type) { return Math.round(ROOM_TYPES[type].build * (PROP_TYPES[p.type].unitMult || 1)) + (p.concept === 'private' ? PRIVATE_POOL.build : 0); }
 function unitDays(p, type) { return Math.max(5, Math.round(ROOM_TYPES[type].days * (PROP_TYPES[p.type].unitDays || 1))); }
