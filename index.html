@@ -45,6 +45,7 @@
       <div id="ticker" data-act="bnav" data-v="log"><i>📰</i><span id="ticker-t">Selamat datang!</span></div>
       <div id="decisions"></div>
       <div id="mentor"></div>
+      <button id="walkfab" class="walkfab" data-act="walk" title="Jalan-jalan di villa"><span>🚶</span>Jalan-jalan</button>
       <div class="zoom"><button data-act="zoom" data-z="in">＋</button><button data-act="zoom" data-z="out">－</button></div>
       <div class="legend"><span class="lg av"></span>Lahan disewakan <span class="lg tp"></span>Bisa diakuisisi ($) <span class="lg own"></span>Loonars</div>
     </section>
@@ -72,6 +73,19 @@
 </div>
 
 <div id="modal"><div class="mbox"><div class="mhead"><h2 id="mtitle"></h2><button class="x" data-act="close">✕</button></div><div id="mtabs"></div><div id="mbody"></div></div></div>
+<div id="walk">
+  <canvas id="walkcv"></canvas>
+  <button id="w-x" class="w-x" title="Kembali ke peta (Esc)">✕</button>
+  <div id="w-hint" class="w-hint"></div>
+  <div id="w-pad" class="w-pad">
+    <div class="dpad"><button data-dir="u">▲</button><button data-dir="l">◀</button><button data-dir="r">▶</button><button data-dir="d">▼</button></div>
+    <button id="w-act" class="w-act">💬</button>
+  </div>
+  <div id="wdlg" class="wdlg">
+    <canvas id="wd-face" width="80" height="80"></canvas>
+    <div class="wd-body"><div id="wd-name" class="wd-name"></div><div id="wd-text" class="wd-text"></div><div id="wd-ch" class="wd-ch"></div><div id="wd-more" class="wd-more">▼</div></div>
+  </div>
+</div>
 <div id="tip"></div>
 <div id="toasts"></div>
 
@@ -132,6 +146,7 @@
 <script src="js/map.js"></script>
 <script src="js/scene.js"></script>
 <script src="js/mp.js"></script>
+<script src="js/walk.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
 </body>

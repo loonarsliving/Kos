@@ -90,6 +90,7 @@ const UI = {
     $('#b-dec').textContent = nd; $('#b-dec').style.display = nd ? 'inline-block' : 'none';
     if (this._cash != null && Math.abs(S.cash - this._cash) >= 1) { cash.classList.remove('bump'); void cash.offsetWidth; cash.classList.add('bump'); }
     this._cash = S.cash;
+    $('#walkfab').style.display = S.props.some(x => x.type !== 'wahana') ? 'flex' : 'none';
     if (MP.on) {
       const ranked = [...MP.players.values()].sort((a, b) => (b.id === MP.me ? m.valuation : b.valuation) - (a.id === MP.me ? m.valuation : a.valuation));
       const rk = ranked.findIndex(x => x.id === MP.me) + 1;
@@ -291,6 +292,7 @@ const UI = {
         });
         break;
       }
+      case 'walk': Walk.open(ds.p); break;
       case 'openWorld': this.sheet(null); this.openModal({ kind: 'world', tab: ds.tab || 'peringkat' }); break;
       case 'mpCreate': Game.mpCreate(); break;
       case 'mpJoin': Game.mpJoin(); break;
@@ -417,7 +419,9 @@ function propQuick(p) {
     const arr = p.bookings.filter(b => b.st === 'R' && b.arr === S.day).length, dep = p.bookings.filter(b => b.st === 'I' && b.arr + b.n === S.day).length;
     h += `<div class="row"><span>Hari ini</span><b>${arr} datang · ${dep} pulang</b></div>`;
   }
-  h += `<button class="btn full" data-act="openProp" data-p="${p.id}">Kelola properti →</button></div>`;
+  h += `<button class="btn full" data-act="openProp" data-p="${p.id}">Kelola properti →</button>`;
+  if (p.type !== 'wahana') h += `<button class="btn full ghost" data-act="walk" data-p="${p.id}">🚶 Jalan-jalan di villa</button>`;
+  h += '</div>';
   return h;
 }
 

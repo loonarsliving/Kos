@@ -189,7 +189,8 @@ const Game = {
       if (this.acc >= this.speeds[this.speed]) { this.acc = 0; this.tick(); }
     }
     if (S) {
-      if (!(UI.modal && isMobile())) MapView.render(now);
+      if (Walk.on) Walk.render(now);
+      else if (!(UI.modal && isMobile())) MapView.render(now);
       if (UI.modal && UI.modal.kind === 'prop') Scene.render(now);
       const prog = MP.on ? MP.dayFrac() : this.speed ? Math.min(1, this.acc / this.speeds[this.speed]) : 0;
       const el = document.getElementById('dayprog'); if (el) el.style.width = (prog * 100) + '%';

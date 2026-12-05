@@ -40,7 +40,7 @@ const PO = '#3B2A20'; // garis piksel
 function drawBubble(g, x, y, text, t, col) {
   const b = Math.round(Math.sin(t / 250 + x) * 1.5);
   g.save();
-  g.font = '13px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+  g.font = 'bold 13px Nunito,"Baloo 2","Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
   const w = Math.max(22, g.measureText(text).width + 10);
   g.fillStyle = col || '#FFFFFF'; g.strokeStyle = LINE; g.lineWidth = 2;
   g.fillRect(x - w / 2, y - 22 + b, w, 19); g.strokeRect(x - w / 2, y - 22 + b, w, 19);
@@ -453,6 +453,7 @@ const Scene = {
 function tabVilla(p) {
   return `<div id="villa-info">${villaInfo(p)}</div><div class="scene-wrap"><canvas id="scene" data-pid="${p.id}"></canvas></div>
     <div class="btnrow" style="margin-top:0">
+      <button class="btn sm" data-act="walk" data-p="${p.id}">🚶 Jalan-jalan sebagai owner</button>
       <button class="btn sm ghost" data-act="tab" data-tab="frontdesk">🛎️ Front Desk</button>
       <button class="btn sm ghost" data-act="tab" data-tab="hk">🧹 Housekeeping</button>
       <button class="btn sm ghost" data-act="tab" data-tab="staf">👥 Rekrut staf</button>
