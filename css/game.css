@@ -484,3 +484,10 @@ body.mp .mponly{display:flex!important}
 .cost .row.tot{border-top:1.5px dashed var(--border);margin-top:2px;padding-top:4px}
 .cost .note{margin:2px 0 0}
 .spots{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.spots .btn{flex:1 1 45%}
+
+.strat{display:flex;flex-direction:column;gap:8px;margin:6px 0 10px}
+.strat .si{background:#FFF9EC;border:2px solid #E8D9B8;border-radius:12px;padding:8px 10px;font-size:13px;line-height:1.45}
+.strat .si .st{margin-bottom:2px}
+.strat .si .btn{margin-top:6px}
+.strat .gain{display:inline-block;background:#E3F4D7;color:#2F6B2A;border-radius:8px;padding:0 6px;font-size:12px;font-weight:700;margin-left:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}

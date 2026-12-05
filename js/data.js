@@ -424,6 +424,38 @@ const BANKS = [
   { id: 'ki', name: 'Kredit Investasi — Bank Nusantara', rate: 0.105, years: 5, maxEbitda: 36, desc: 'Bunga 10,5%/tahun, plafon hingga 36x laba bulanan (butuh jaminan aset).', req: { months: 6 } },
   { id: 'syariah', name: 'Pembiayaan Syariah — Bank Amanah', rate: 0.095, years: 7, maxEbitda: 48, desc: 'Margin 9,5%/tahun, tenor 7 tahun, untuk grup dengan ≥2 properti.', req: { months: 12, props: 2 } },
 ];
+// Strategi tumbuh untuk atraksi (selain wahana yang memakai WAHANA_RIDES).
+// demand = tambahan permintaan harian, wk = tambahan khusus Sabtu–Minggu, wd = khusus hari kerja,
+// spend = tambahan belanja per pengunjung, monthly = biaya rutin, comm = komisi per pengunjung.
+const ATTR_UPGRADES = {
+  cafe: {
+    spotfoto: { name: 'Spot foto & rooftop', icon: '📸', cost: 90e6, demand: 0.12, desc: 'Sudut instagramable yang dibagikan pengunjung — promosi gratis di IG/TikTok.' },
+    menu:     { name: 'Menu signature & dessert', icon: '🍰', cost: 35e6, demand: 0.06, spend: 10000, desc: 'Ada alasan untuk datang lagi, dan belanja per orang naik.' },
+    wfc:      { name: 'Area kerja (WiFi kencang & colokan)', icon: '💻', cost: 25e6, wd: 0.2, desc: 'Mahasiswa & pekerja remote mengisi hari kerja yang sepi.' },
+    music:    { name: 'Live music akhir pekan', icon: '🎸', cost: 0, monthly: 6e6, wk: 0.25, desc: 'Malam Sabtu–Minggu jadi ramai.' },
+    delivery: { name: 'GoFood / GrabFood', icon: '🛵', cost: 5e6, delivery: 0.2, desc: 'Pesanan antar tanpa butuh kursi. Komisi aplikasi 20%.' },
+  },
+  jeep: {
+    paket:    { name: 'Paket sunrise & bunker', icon: '🌄', cost: 20e6, demand: 0.12, spend: 25000, desc: 'Rute premium dengan harga lebih tinggi.' },
+    foto:     { name: 'Fotografer & drone', icon: '📷', cost: 0, monthly: 4e6, demand: 0.06, spend: 15000, desc: 'Foto jadi kenang-kenangan yang dijual & diunggah tamu.' },
+    agen:     { name: 'Kerja sama hotel & travel agent', icon: '🤝', cost: 10e6, demand: 0.2, comm: 0.1, desc: 'Tamu hotel diarahkan ke kamu. Komisi agen 10% tiket.' },
+  },
+  beachclub: {
+    dj:       { name: 'DJ & sunset party akhir pekan', icon: '🎧', cost: 0, monthly: 15e6, wk: 0.3, desc: 'Magnet anak muda Sabtu–Minggu.' },
+    cabana:   { name: 'Daybed premium & cabana', icon: '🛏️', cost: 250e6, demand: 0.08, spend: 40000, desc: 'Minimum spend lebih tinggi untuk rombongan.' },
+    event:    { name: 'Paket event, gathering & wedding', icon: '🎉', cost: 80e6, wd: 0.2, desc: 'Kantor & pasangan menyewa di hari kerja.' },
+    agen:     { name: 'Kerja sama hotel & travel agent', icon: '🤝', cost: 10e6, demand: 0.15, comm: 0.1, desc: 'Komisi agen 10% tiket.' },
+  },
+  agro: {
+    outbound: { name: 'Outbound & flying fox', icon: '🧗', cost: 120e6, demand: 0.15, desc: 'Rombongan kantor & keluarga betah seharian.' },
+    sekolah:  { name: 'Paket study tour sekolah', icon: '🏫', cost: 15e6, wd: 0.3, desc: 'Bus sekolah mengisi hari kerja.' },
+    petik:    { name: 'Kebun petik buah & oleh-oleh', icon: '🍓', cost: 60e6, demand: 0.08, spend: 20000, desc: 'Pengunjung pulang membawa belanjaan.' },
+  },
+  wahana: {
+    agen:     { name: 'Kerja sama sekolah & travel agent', icon: '🤝', cost: 10e6, wd: 0.2, comm: 0.1, desc: 'Rombongan di hari kerja. Komisi agen 10% tiket.' },
+  },
+};
+
 const UNIT_BUYER_NAMES = ['dr. Andi Prasetyo', 'Bu Lina (Jakarta)', 'Pak Rudi Hartono', 'Keluarga Tanoto', 'Ir. Bambang S.', 'Bu Meilani', 'Pak Yusuf (Balikpapan)', 'drg. Nadya', 'Pak Kevin Halim', 'Bu Sri Rejeki', 'Pak Arman (Medan)', 'Bu Theresia', 'Pak Darmawan', 'Bu Ningsih (Solo)', 'Pak Hasan Basri'];
 
 // ---------- Akuisisi ----------

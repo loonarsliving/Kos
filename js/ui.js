@@ -285,6 +285,11 @@ const UI = {
       case 'renov': res(renovateRoom(p, p.rooms.find(r => r.no === ds.no))); break;
       case 'fac': res(buyFacility(p, ds.k)); break;
       case 'ride': res(addRide(p, ds.k)); break;
+      case 'aup': res(addAttrUpgrade(p, ds.k)); break;
+      case 'aupOff': res(removeAttrUpgrade(p, ds.k)); break;
+      case 'openHouse': res(holdOpenHouse(p)); break;
+      case 'usSetPrice': p.unitSale.price = +ds.v; this.renderModal(); break;
+      case 'attrMkt': p.marketing = +ds.v; this.renderModal(); break;
       case 'hire': { const lvl = ($('#lvl-' + ds.role) || {}).value || 'standar'; hireStaff(p, ds.role, lvl); this.refreshAll(); break; }
       case 'fire': if (confirm('Berhentikan staf ini? Pesangon 1x gaji.')) { fireStaff(p, ds.s); this.refreshAll(); } break;
       case 'ci': { const r = manualCheckIn(p, +ds.b); if (r.ok) this.toast('🛎️ Check-in berhasil'); res(r); break; }
@@ -362,7 +367,8 @@ const UI = {
       case 'pref': p.preferred[ds.k] = v; break;
       case 'cm': p.channelManager = v; if (v) addLog(`🔗 Channel manager aktif di ${p.name}: stok kamar sinkron ke semua OTA (${fmtS(LOONARS.channelManagerFee)}/bulan).`, 'info', p.id); break;
       case 'mkt': p.marketing = +v; break;
-      case 'usPrice': p.unitSale.price = Math.max(50e6, (+v) * 1e6); break;
+      case 'usPrice': p.unitSale.price = Math.max(10e6, (+v) * 1e6); break;
+      case 'usAgent': p.unitSale.agent = v; break;
       case 'usG': p.unitSale.guarantee = +v; break;
       case 'usM': p.unitSale.months = +v; break;
       case 'usActive': p.unitSale.active = v; if (v) addLog(`🏷️ Penjualan unit ${p.name} dibuka: ${fmtS(p.unitSale.price)}/unit.`, 'info', p.id); break;
@@ -468,8 +474,8 @@ function acqCard(T) {
 }
 
 function propTabs(p) {
-  if (isAttr(p)) return [['ringkasan', 'Ringkasan'], ['wahana', p.type === 'wahana' ? 'Wahana & tiket' : 'Harga & lokasi'], ['staf', 'Staf'], ['tamu', 'Ulasan'], ['keuangan', 'Keuangan']];
-  const t = [['villa', '🏡 Villa'], ['ringkasan', '📊 Ringkasan'], ['frontdesk', '🛎️ Front Desk'], ['hk', '🧹 Housekeeping'], ['kamar', 'Kamar & Fasilitas'], ['harga', 'Harga & OTA'], ['staf', 'Staf'], ['tamu', 'Tamu & Ulasan'], ['keuangan', 'Keuangan']];
+  if (isAttr(p)) return [['ringkasan', 'Ringkasan'], ['strategi', '🎯 Strategi'], ['wahana', p.type === 'wahana' ? 'Wahana & tiket' : 'Harga & program'], ['staf', 'Staf'], ['tamu', 'Ulasan'], ['keuangan', 'Keuangan']];
+  const t = [['villa', '🏡 Villa'], ['ringkasan', '📊 Ringkasan'], ['strategi', '🎯 Strategi'], ['frontdesk', '🛎️ Front Desk'], ['hk', '🧹 Housekeeping'], ['kamar', 'Kamar & Fasilitas'], ['harga', 'Harga & OTA'], ['staf', 'Staf'], ['tamu', 'Tamu & Ulasan'], ['keuangan', 'Keuangan']];
   if (p.mode === 'operator') t.push(['kontrak', 'Kontrak Pemilik']); else t.push(['investor', 'Investor Unit']);
   return t;
 }
@@ -484,6 +490,7 @@ function renderPropTab(p, tab) {
     case 'tamu': return tabTamu(p);
     case 'keuangan': return tabKeuangan(p);
     case 'investor': return tabInvestor(p);
+    case 'strategi': return tabStrategi(p);
     case 'kontrak': return tabKontrak(p);
     case 'wahana': return tabWahana(p);
     case 'villa': return tabVilla(p);
@@ -663,7 +670,7 @@ function reportTable(r, p) {
   h += row('= Pendapatan bersih (Revenue)', r.revenue, 'sum');
   h += row('− COGS (biaya langsung per malam terisi)', -r.cogs, '', r.visitors ? 'biaya per pengunjung' : 'Rp 65 rb × malam terisi + sarapan');
   if (r.misc) h += row('− Biaya insiden (perbaikan, kompensasi, relokasi)', -r.misc);
-  h += row('− Biaya tetap', -r.fixed.total, '', `internet ${fmtS(r.fixed.internet)}, listrik ${fmtS(r.fixed.listrik)}${r.fixed.cm ? ', channel manager ' + fmtS(r.fixed.cm) : ''}${r.fixed.fac ? ', fasilitas ' + fmtS(r.fixed.fac) : ''}${r.fixed.mkt ? ', iklan ' + fmtS(r.fixed.mkt) : ''}${r.fixed.wahana ? ', perawatan wahana ' + fmtS(r.fixed.wahana) : ''}`);
+  h += row('− Biaya tetap', -r.fixed.total, '', `internet ${fmtS(r.fixed.internet)}, listrik ${fmtS(r.fixed.listrik)}${r.fixed.cm ? ', channel manager ' + fmtS(r.fixed.cm) : ''}${r.fixed.fac ? ', fasilitas ' + fmtS(r.fixed.fac) : ''}${r.fixed.mkt ? ', iklan ' + fmtS(r.fixed.mkt) : ''}${r.fixed.wahana ? ', perawatan wahana ' + fmtS(r.fixed.wahana) : ''}${r.fixed.ups ? ', program strategi ' + fmtS(r.fixed.ups) : ''}`);
   h += row('= Gross profit', r.grossProfit, 'sum');
   h += row('− Opex (gaji staf)', -r.payroll, '', Object.entries(r.payDetail).map(([k, v]) => STAFF_ROLES[k].name + ' ' + fmtS(v)).join(', '));
   h += row('= Laba bersih (Net)', r.net, 'sum big');
@@ -692,14 +699,30 @@ function tabKeuangan(p) {
 function tabInvestor(p) {
   const sold = p.investors.reduce((a, i) => a + i.units, 0);
   const U = p.unitSale;
-  const y = unitYield(p);
-  let h = `<div class="alert ok">🤝 <b>Model investor unit Loonars:</b> investor membeli unit kamar. Laba bersih (net) villa dibagi <b>70% ke pool pemilik unit</b> (rata per unit) dan <b>30% ke Loonars</b> sebagai pengelola. Investor juga mendapat <b>12 malam menginap/tahun</b> di luar high season, dan bisa diberi <b>jaminan pendapatan minimal</b> per bulan yang ditambal Loonars bila bagiannya kurang.</div>`;
-  h += `<div class="kpis">${kpi('Unit terjual', sold + '/' + p.rooms.length)}${kpi('Dana dari investor', fmtS(p.investors.reduce((a, i) => a + i.price * i.units, 0)))}${kpi('Estimasi bagi hasil/unit', fmtS(y.est) + '/bln', 'yield ' + pct(y.yEst, 1) + '/tahun')}${kpi('Yield yang dilihat investor', pct(y.y, 1), U.guarantee ? 'termasuk jaminan' : 'tanpa jaminan')}</div>`;
+  const y = unitYield(p), ch = unitSaleChance(p);
+  const est = y.est, months = ch.prob > 0 ? 1 / ch.prob / 30 : Infinity;
+  let h = `<div class="alert ok">🤝 <b>Model investor unit Loonars:</b> investor membeli unit kamar. Laba bersih (net) dibagi <b>70% ke pool pemilik unit</b> (rata per unit) dan <b>30% ke Loonars</b> sebagai pengelola. Investor juga mendapat <b>12 malam menginap/tahun</b> di luar high season, dan bisa diberi <b>jaminan pendapatan minimal</b> per bulan yang ditambal Loonars bila bagiannya kurang.</div>`;
+  h += `<div class="kpis">${kpi('Unit terjual', sold + '/' + p.rooms.length)}${kpi('Dana dari investor', fmtS(p.investors.reduce((a, i) => a + i.price * i.units, 0)))}${kpi('Estimasi bagi hasil/unit', fmtS(est) + '/bln', 'yield ' + pct(y.yEst, 1) + '/tahun')}${kpi('Yield yang dilihat investor', pct(y.y, 1), U.guarantee ? 'termasuk jaminan' : 'tanpa jaminan')}${kpi('Peluang laku', pct(ch.perMonth) + '/bulan', !U.active ? 'penjualan belum dibuka' : months < 1.5 ? '±1 unit tiap ' + Math.max(1, Math.round(months * 30)) + ' hari' : isFinite(months) ? '±1 unit tiap ' + months.toFixed(1).replace('.', ',') + ' bulan' : 'tidak ada yang tertarik', ch.perMonth < 0.3 ? 'warn' : '')}</div>`;
+  // strategi
+  const tips = [];
+  const ideal = Math.round(Math.max(est, 1) * 12 / 0.12 / 5e6) * 5e6, cost = unitCost(p, 'standard');
+  if (y.y < 0.1) tips.push(`📉 <b>Yield ${pct(y.y, 1)} terlalu kecil</b> — investor membandingkan dengan deposito (±5%) dan kos-kosan (±8–10%). Mereka mulai tertarik di atas <b>10%</b>, sangat tertarik di 14%+.`);
+  if (est > 0 && ideal < U.price) tips.push(`🏷️ Dengan bagi hasil sekarang (${fmtS(est)}/bln), harga yang memberi yield 12% ≈ <b>${fmtS(ideal)}</b>/unit${ideal < cost ? ` — <span class="neg">di bawah biaya bangun ${fmtS(cost)}</span>, jadi <b>naikkan dulu laba properti</b> (lihat tab 🎯 Strategi) sebelum menurunkan harga` : `. <button class="btn sm ghost" data-act="usSetPrice" data-v="${Math.max(ideal, 10e6)}">Pakai harga ini</button>`}`);
+  if (!est) tips.push('📊 Belum ada laba yang bisa dibagi, jadi investor hanya melihat <b>jaminan</b>. Jalankan properti sampai beberapa bulan laba positif — track record menaikkan peluang laku hingga +45%.');
+  if (!isOperating(p)) tips.push('🏗️ Pre-sale (belum beroperasi) laku 40% lebih lambat. Pakai jaminan + open house untuk menutupinya.');
+  if (!staffCount(p, 'marketing')) tips.push('📱 Rekrut <b>staf Marketing</b> di tab Staf: peluang laku ×1,25 sekaligus menambah booking langsung.');
+  if (U.guarantee && est < U.guarantee) tips.push(`⚠️ <b>Risiko jaminan:</b> bagi hasil sekarang ${fmtS(est)} < jaminan ${fmtS(U.guarantee)}. Untuk tiap unit terjual Loonars menambal ±${fmtS(U.guarantee - est)}/bulan selama ${U.months} bulan. Jangan jual terlalu banyak unit sebelum okupansi naik, agar kas tidak minus terus.`);
+  if (S.brand < 50) tips.push(`⭐ Brand Loonars masih ${Math.round(S.brand)}. Brand naik dari rating tinggi & properti yang sehat — investor lebih percaya.`);
+  h += `<div class="sec-t">🎯 Cara cepat dapat investor</div><div class="strat">${tips.map(t => `<div class="si">${t}</div>`).join('') || '<div class="si">✅ Penawaranmu sudah menarik. Buka penjualan dan tunggu pembeli.</div>'}</div>`;
   h += `<div class="sec-t">Penawaran unit</div><div class="grid3">
-    <div><label class="lbl">Harga per unit (juta)</label><input type="number" class="inp" value="${U.price / 1e6}" step="5" data-chg="usPrice"><div class="note">Biaya bangun Standard ${fmtS(ROOM_TYPES.standard.build)} — selisihnya margin pengembang untukmu.</div></div>
-    <div><label class="lbl">Jaminan pendapatan minimal</label><select data-chg="usG">${[0, 3e6, 5e6].map(v => `<option value="${v}" ${U.guarantee === v ? 'selected' : ''}>${v ? fmtS(v) + '/unit/bulan' : 'Tanpa jaminan'}</option>`).join('')}</select>
+    <div><label class="lbl">Harga per unit (juta)</label><input type="number" class="inp" value="${U.price / 1e6}" step="5" data-chg="usPrice"><div class="note">Biaya bangun 1 unit ${fmtS(cost)} — selisihnya margin pengembang untukmu.</div></div>
+    <div><label class="lbl">Jaminan pendapatan minimal</label><select data-chg="usG">${[...new Set([0, Math.round(U.price * 0.008 / 1e5) * 1e5, Math.round(U.price * 0.012 / 1e5) * 1e5, Math.round(U.price * 0.016 / 1e5) * 1e5, U.guarantee])].sort((a, b) => a - b).map(v => `<option value="${v}" ${U.guarantee === v ? 'selected' : ''}>${v ? fmtS(v) + '/unit/bulan (' + pct(v * 12 / U.price, 1) + '/th)' : 'Tanpa jaminan'}</option>`).join('')}</select>
       <select data-chg="usM" style="margin-top:6px">${[12, 24, 36].map(v => `<option value="${v}" ${U.months === v ? 'selected' : ''}>selama ${v} bulan</option>`).join('')}</select></div>
-    <div><label class="lbl"><input type="checkbox" ${U.active ? 'checked' : ''} data-chg="usActive" ${sold >= p.rooms.length ? 'disabled' : ''}> Buka penjualan unit</label><div class="note">Pembeli datang bertahap tergantung yield, jaminan, brand & marketing. Fee agen 2,5%. Pre-sale (sebelum beroperasi) lebih lambat laku.</div></div></div>`;
+    <div><label class="lbl"><input type="checkbox" ${U.active ? 'checked' : ''} data-chg="usActive" ${sold >= p.rooms.length ? 'disabled' : ''}> Buka penjualan unit</label>
+      <label class="lbl"><input type="checkbox" ${U.agent ? 'checked' : ''} data-chg="usAgent"> Pakai agen properti (fee 5%, peluang ×1,6)</label>
+      <button class="btn sm" data-act="openHouse" ${(U.openUntil || 0) > S.day || (U.openNext || 0) > S.day ? 'disabled' : ''}>🥂 Gelar open house investor (Rp 15 jt)</button>
+      <div class="note">${(U.openUntil || 0) > S.day ? 'Open house berjalan sampai ' + fmtDate(U.openUntil, false) + '.' : (U.openNext || 0) > S.day ? 'Open house berikutnya bisa ' + fmtDate(U.openNext, false) + '.' : 'Peluang ×2,5 selama 3 minggu, bisa diulang tiap 2 bulan.'}</div></div></div>`;
+  h += `<div class="sec-t">Yang dihitung calon investor</div><table class="tbl"><tr><td>Peluang dasar dari yield ${pct(ch.y, 1)}</td><td><b>${pct(ch.base * 30, 1)}/bln</b></td></tr>${ch.factors.map(([n, m]) => `<tr><td>${esc(n)}</td><td class="${m < 1 ? 'neg' : ''}"><b>×${m.toFixed(2).replace('.', ',')}</b></td></tr>`).join('')}</table>`;
   h += '<div class="sec-t">Pemilik unit</div>';
   if (!p.investors.length) h += '<div class="empty">Semua unit masih milik Loonars (100% laba untukmu).</div>';
   else h += '<table class="tbl"><tr><th>Investor</th><th>Unit</th><th>Harga</th><th>Jaminan</th><th>Sisa jaminan</th><th>Total diterima</th></tr>' + p.investors.map(i => `<tr><td>${esc(i.name)}<small>sejak ${fmtDate(i.day, false)}</small></td><td>${i.units}</td><td>${fmtS(i.price)}</td><td>${i.guarantee ? fmtS(i.guarantee) : '-'}</td><td>${i.gLeft ? i.gLeft + ' bln' : '-'}</td><td>${fmtS(i.total)}</td></tr>`).join('') + '</table>';
@@ -713,11 +736,87 @@ function tabKontrak(p) {
     <div class="note">Kepuasan pemilik naik bila rating ≥ 4,4 dan bagi hasil melebihi jaminan; turun bila rating < 3,8.</div>`;
 }
 
+function attrGrowthHTML(p) {
+  const A = PROP_TYPES[p.type].attraction, W = p.wahana, G = attrGrowth(p), UP = ATTR_UPGRADES[p.type] || {};
+  const lim = { demand: '👥 <b>Permintaan</b> — orang yang datang memang segitu. Naikkan dengan program di bawah, marketing, dan ulasan bagus.', crew: `🧑‍🍳 <b>${A.crew}</b> kurang — antrean ${pct(W.queue || 0)}. Rekrut di tab Staf.`, cap: '🏟️ <b>Kapasitas tempat</b> penuh.' }[W.limit || 'demand'];
+  let h = `<div class="sec-t">📈 Strategi menambah pengunjung</div><div class="note">Pembatas saat ini: ${lim}</div>
+    <div class="row"><span>Getok tular dari ${p.ratingCount} ulasan</span><b>×${G.wom.toFixed(2)}</b></div>
+    <div class="row"><span>Marketing (staf ${staffCount(p, 'marketing')} · iklan ${fmtS(p.marketing || 0)}/bln)</span><b>×${G.mkt.toFixed(2)}</b></div>
+    <div class="row"><span>Program aktif (rata-rata seminggu)</span><b>×${G.avgUps.toFixed(2)}</b></div>
+    <label class="lbl">Budget iklan IG/TikTok/Google Maps</label><div class="chips">${[0, 2e6, 5e6, 10e6].map(v => `<button class="btn sm ${(p.marketing || 0) === v ? '' : 'ghost'}" data-act="attrMkt" data-v="${v}">${v ? fmtS(v) + '/bln' : 'Tanpa iklan'}</button>`).join(' ')}</div>`;
+  if (Object.keys(UP).length) {
+    h += '<div class="cards3">';
+    for (const k in UP) {
+      const U = UP[k], has = (W.ups || []).includes(k);
+      const eff = [U.demand ? `+${Math.round(U.demand * 100)}% pengunjung` : '', U.wk ? `+${Math.round(U.wk * 100)}% Sabtu–Minggu` : '', U.wd ? `+${Math.round(U.wd * 100)}% hari kerja` : '', U.delivery ? `+${Math.round(U.delivery * 100)}% pesanan antar` : '', U.spend ? `+${fmtS(U.spend)} belanja/orang` : '', U.comm ? `komisi ${Math.round(U.comm * 100)}%` : ''].filter(Boolean).join(' · ');
+      h += `<div class="card ${has ? 'has' : ''}"><div class="ct">${U.icon} ${U.name}</div><div class="note">${U.desc}</div><div class="note"><b>${eff}</b></div><div class="note">${U.cost ? 'Modal ' + fmtS(U.cost) : 'Tanpa modal'}${U.monthly ? ' · ' + fmtS(U.monthly) + '/bulan' : ''}</div>${has ? `<div class="note">✅ Berjalan ${U.monthly ? `<button class="btn sm ghost" data-act="aupOff" data-k="${k}">Hentikan</button>` : ''}</div>` : `<button class="btn sm" data-act="aup" data-k="${k}">Mulai ${U.cost ? fmtS(U.cost) : ''}</button>`}</div>`;
+    }
+    h += '</div>';
+  }
+  if (W.delivery) h += `<div class="note">🛵 Pesanan antar hari ini: <b>${W.delivery}</b> (di luar pengunjung yang datang).</div>`;
+  return h;
+}
+
+// ---------------- strategi pendapatan ----------------
+function stratItem(ic, title, why, tab, gain) {
+  return { ic, title, why, tab, gain };
+}
+function strategyFor(p) {
+  const out = [], T = PROP_TYPES[p.type];
+  const rep = p.reports[p.reports.length - 1];
+  if (p.coreDaysLeft > 0) out.push(stratItem('🏗️', 'Siapkan sebelum buka', `Bangunan selesai ${p.coreDaysLeft} hari lagi. Rekrut kru ±1 minggu sebelumnya${isAttr(p) ? '' : ', aktifkan OTA, dan buka pre-sale unit ke investor'}.`, isAttr(p) ? 'staf' : 'harga'));
+  if (isAttr(p)) {
+    const A = T.attraction, W = p.wahana, G = attrGrowth(p), d = districtOf(p.city, p.district), F = locationFit(p.type, d);
+    const st = staffStats(p), need = Math.ceil((W.potential || 0) * 1.3 / A.perOp);
+    if (st.op < need) out.push(stratItem('🧑‍🍳', `Tambah ${A.crew}`, `Potensi ${W.potential || 0} orang/hari, kru hanya sanggup ${st.op * A.perOp}. Pengunjung yang antre pergi & memberi ulasan buruk.`, 'staf', `+${Math.max(0, (W.potential || 0) - st.op * A.perOp)} pengunjung/hari`));
+    const UP = ATTR_UPGRADES[p.type] || {}, missing = Object.keys(UP).filter(k => !(W.ups || []).includes(k));
+    if (missing.length) out.push(stratItem('📈', 'Jalankan program penarik pengunjung', missing.map(k => UP[k].icon + ' ' + UP[k].name).join(', ') + '. Tanpa program, pengunjung hanya mengikuti lalu-lalang alami lokasi — itulah kenapa angkanya mentok.', 'wahana', 'sampai +' + Math.round(missing.reduce((a, k) => a + (UP[k].demand || 0) + ((UP[k].wk || 0) * 2 + (UP[k].wd || 0) * 5) / 7 + (UP[k].delivery || 0), 0) * 100) + '%'));
+    if (G.mkt < 1.2) out.push(stratItem('📱', 'Promosi di IG/TikTok & Google Maps', 'Rekrut staf Marketing (+8%) dan/atau pasang iklan 5 jt/bulan (+3%). Makin dikenal = makin banyak yang mampir.', 'staf', '+8–30%'));
+    if (p.ratingCount < 100) out.push(stratItem('⭐', 'Kumpulkan ulasan', `Baru ${p.ratingCount} ulasan. Getok tular naik sampai ×1,15 di 100 ulasan — layani cepat (kru cukup) agar ulasan bagus.`, 'tamu', `sekarang ×${G.wom.toFixed(2)}`));
+    const r = W.ticket / (A.ref * (S.priceIndex || 1));
+    if (r > 1.15) out.push(stratItem('🏷️', 'Harga terlalu tinggi', `${A.priceWord} ${fmtS(W.ticket)}, pasar ±${fmtS(A.ref * (S.priceIndex || 1))}. Tiap 10% di atas pasar memangkas ±11% pengunjung.`, 'wahana'));
+    if (r < 0.85) out.push(stratItem('💰', 'Harga terlalu murah', `Pasar ±${fmtS(A.ref * (S.priceIndex || 1))}. Naikkan bertahap 5.000 dan lihat pengunjungnya.`, 'wahana'));
+    if (F < 0.9) out.push(stratItem('📍', 'Lokasi kurang cocok', fitReason(p.type, d, F) + ' Program & marketing membantu, tapi pertimbangkan jenis usaha lain untuk lahan berikutnya.', null));
+  } else {
+    const L = p.ledger, occ = rep ? rep.occ : L.avail ? L.sold / L.avail : 0, ri = reachInfo(p);
+    const off = OTA_KEYS.filter(k => !p.channels[k]);
+    if (off.length && ri.factor < 0.8) {
+      const save = p.channels; p.channels = Object.assign({}, save); for (const k of OTA_KEYS) p.channels[k] = true; const r2 = reachInfo(p).factor; p.channels = save;
+      out.push(stratItem('🌐', 'Tayang di lebih banyak OTA', `Jangkauan baru ${pct(ri.factor)}. Aktifkan ${off.map(k => CHANNELS[k].name).join(', ')}${p.channelManager ? '' : ' + Channel Manager agar tidak overbooking'}.`, 'harga', `jangkauan → ${pct(r2)}`));
+    }
+    const r = p.prices.standard / fairPrice(p, 'standard');
+    if (r > 1.15) out.push(stratItem('🏷️', 'Harga kemahalan', `Standard ${fmtS(p.prices.standard)} = ${pct(r)} dari nilai wajar. Banyak tamu menolak — turunkan ke ±${fmtS(fairPrice(p, 'standard'))}.`, 'harga'));
+    if (occ > 0.82) out.push(stratItem('📈', 'Hampir selalu penuh → naikkan harga', `Okupansi ${pct(occ)}. Naikkan harga 5–10% atau weekend ${p.weekendPct}% → ${p.weekendPct + 10}%. Pendapatan naik tanpa tambah biaya.`, 'harga'));
+    if (r < 0.85 && occ > 0.6) out.push(stratItem('💰', 'Harga terlalu murah', `Hanya ${pct(r)} dari nilai wajar padahal okupansi ${pct(occ)}.`, 'harga'));
+    if (p.rooms.length < T.maxRooms && (L.lost > L.guests * 0.3 || occ > 0.75)) out.push(stratItem('🛏️', 'Tambah kamar', `${L.lost} permintaan ditolak bulan ini. Kamar ${p.rooms.length}/${T.maxRooms}. Biayai dengan menjual unit ke investor.`, 'kamar', '+' + fmtS(fairPrice(p, 'standard') * 30 * Math.max(occ, 0.5)) + '/bln per kamar'));
+    if (!staffCount(p, 'revenue') && p.rooms.length >= 8) out.push(stratItem('📊', 'Harga dinamis (Revenue Manager)', 'Harga otomatis naik saat ramai & turun saat sepi. Untuk ≥ 8 kamar biasanya menutup gajinya.', 'staf'));
+    if (!p.marketing && occ < 0.6) out.push(stratItem('📱', 'Iklan digital', 'Budget 2–5 jt/bulan menambah booking langsung tanpa komisi OTA.', 'harga'));
+    if (rep && rep.gross && rep.comm / rep.gross > 0.13) out.push(stratItem('📞', 'Kurangi komisi OTA', `Komisi ${pct(rep.comm / rep.gross)} dari omzet. Staf marketing & tamu repeat mendorong booking langsung via WA.`, 'staf'));
+    const extra = Object.keys(FACILITIES).filter(k => FACILITIES[k].income && !p.facilities[k]);
+    if (extra.length && occ > 0.4) out.push(stratItem('☕', 'Pendapatan tambahan dari tamu', extra.map(k => FACILITIES[k].icon + ' ' + FACILITIES[k].name).join(', ') + (p.facilities.breakfast ? '' : ', 🍳 Sarapan') + ' — tamu yang sudah menginap membelanjakan lebih.', 'kamar'));
+    if (propRating(p) < 4.2 && p.ratingCount >= 5) out.push(stratItem('⭐', 'Naikkan rating', `Rating ${propRating(p).toFixed(2)} menurunkan permintaan (×${ratingF(p).toFixed(2)}). Cek housekeeping, resepsionis, dan komplain di tab Tamu.`, 'tamu'));
+    if (p.mode !== 'operator') {
+      const ch = unitSaleChance(p);
+      out.push(stratItem('🤝', 'Modal dari investor unit', p.unitSale.active ? `Penjualan unit dibuka, peluang laku ${pct(ch.perMonth)}/bulan.` : 'Jual unit ke investor untuk modal tambah kamar/ekspansi tanpa utang.', 'investor'));
+    }
+  }
+  if (rep && rep.net < 0) out.unshift(stratItem('🔴', 'Bulan lalu rugi ' + fmtS(-rep.net), `Pendapatan ${fmtS(rep.revenue)} vs biaya tetap ${fmtS(rep.fixed.total)} + gaji ${fmtS(rep.payroll)} + bahan ${fmtS(rep.cogs)}${rep.misc ? ` + <b>biaya tak terduga ${fmtS(rep.misc)}</b> (denda, perbaikan, relokasi tamu — cek Kabar terbaru)` : ''}. ${rep.misc > -rep.net * 0.5 ? 'Rugi ini sebagian besar karena kejadian sekali, bukan operasional.' : 'Kerjakan saran di bawah dari atas.'}`, 'keuangan'));
+  return out;
+}
+function tabStrategi(p) {
+  const items = strategyFor(p);
+  const rep = p.reports[p.reports.length - 1];
+  let h = `<div class="note">Saran disusun dari angka properti ini${rep ? ' (laporan ' + monthLabel(rep.month) + ')' : ''}. Kerjakan dari atas.</div><div class="strat">`;
+  h += items.map((x, i) => `<div class="si"><div class="st">${i + 1}. ${x.ic} <b>${x.title}</b>${x.gain ? ` <span class="gain">${x.gain}</span>` : ''}</div><div class="note">${x.why}</div>${x.tab ? `<button class="btn sm ghost" data-act="tab" data-tab="${x.tab}">Buka ${(propTabs(p).find(t => t[0] === x.tab) || [, x.tab])[1]} →</button>` : ''}</div>`).join('') || '<div class="si">✅ Properti ini sudah berjalan baik. Pertimbangkan ekspansi.</div>';
+  return h + '</div>';
+}
+
 function tabWahana(p) {
   const W = p.wahana, A = PROP_TYPES[p.type].attraction, d = districtOf(p.city, p.district), F = locationFit(p.type, d), [fl, fc] = fitLabel(F);
   let h = `<div class="kpis">${kpi(A.priceWord, fmtS(W.ticket))}${kpi('Pengunjung hari ini', W.visitors || 0)}${kpi('Potensi pengunjung', W.potential || 0)}${kpi(A.crew, staffCount(p, 'operator'), 'melayani ' + staffCount(p, 'operator') * A.perOp + '/hari')}</div>
     <div class="note">Kecocokan lokasi: <span class="fit ${fc}">${fl}</span> — ${esc(fitReason(p.type, d, F))}</div>
     <label class="lbl">${A.priceWord}</label><input type="number" class="inp" step="5000" value="${W.ticket}" data-chg="ticket"><div class="note">Acuan pasar ±${fmtS(A.ref * (S.priceIndex || 1))}.${A.fnb ? ` Pengunjung juga belanja F&B ±${fmtS(A.fnb)}.` : ''} Biaya bahan/operasional ±${fmtS(A.cogs)} per pengunjung.</div>`;
+  h += attrGrowthHTML(p);
   if (!A.rides) return h;
   h += `<div class="sec-t">Wahana</div><div class="cards3">`;
   for (const k in WAHANA_RIDES) {

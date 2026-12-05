@@ -46,6 +46,7 @@ function createProperty(o) {
   if (o.type === 'resort') { p.facilities.pool = true; p.facilities.cafe = true; p.facilities.parkir = true; p.facilities.wifi = true; }
   if (isAttrType(o.type)) p.wahana = { ticket: T.attraction.ticket, rides: o.type === 'wahana' ? ['bianglala'] : [], visitors: 0 };
   if (o.type === 'glamping' || o.type === 'agro') p.facilities.parkir = true;
+  if (!isAttrType(o.type)) { const uc = unitCost(p, 'standard'); p.unitSale.price = Math.round(uc * 1.4 / 5e6) * 5e6 || 10e6; p.unitSale.guarantee = Math.round(p.unitSale.price * 0.012 / 1e5) * 1e5; }
   S.props.push(p);
   return p;
 }
@@ -613,6 +614,34 @@ const ATTR_REVIEWS = {
   agro: [['Anak-anak senang petik buah & main lumpur!', 'Outbound-nya seru, cocok buat rombongan.'], ['Lumayan untuk edukasi anak.', 'Oke, tapi panas.'], ['Pemandunya kurang, banyak menunggu.', 'Kurang terawat.']],
 };
 function avgCondAttr(p) { return p.cond == null ? 1 : p.cond; }
+// Faktor tumbuh atraksi: upgrade, marketing, dan getok tular dari ulasan
+function attrUps(p) { const U = ATTR_UPGRADES[p.type] || {}; return ((p.wahana && p.wahana.ups) || []).filter(k => U[k]).map(k => U[k]); }
+function attrGrowth(p, d) {
+  const ups = attrUps(p), w = dow(d == null ? S.day : d), isWk = w === 0 || w === 6;
+  const sum = k => ups.reduce((a, u) => a + (u[k] || 0), 0);
+  const mkt = 1 + Math.min(0.3, staffCount(p, 'marketing') * 0.08 + (p.marketing || 0) / 10e6 * 0.06);
+  const wom = 0.85 + 0.3 * Math.min(1, p.ratingCount / 100);
+  const ups1 = 1 + sum('demand') + (isWk ? sum('wk') : sum('wd'));
+  const avgUps = 1 + sum('demand') + (2 * sum('wk') + 5 * sum('wd')) / 7;
+  return { mkt, wom, ups: ups1, avgUps, spend: sum('spend'), comm: sum('comm'), delivery: sum('delivery'), monthly: sum('monthly'), mult: mkt * wom * ups1 };
+}
+function addAttrUpgrade(p, key) {
+  const U = (ATTR_UPGRADES[p.type] || {})[key];
+  if (!U) return { ok: false };
+  p.wahana.ups = p.wahana.ups || [];
+  if (p.wahana.ups.includes(key)) return { ok: false, msg: 'Sudah ada' };
+  if (!canAfford(U.cost)) return { ok: false, msg: 'Kas tidak cukup' };
+  addCash(-U.cost); p.capex += U.cost; p.wahana.ups.push(key);
+  addLog(`${U.icon} ${U.name} dimulai di ${p.name}${U.cost ? ' (' + fmtS(U.cost) + ')' : ''}${U.monthly ? ', biaya ' + fmtS(U.monthly) + '/bulan' : ''}.`, 'info', p.id);
+  return { ok: true };
+}
+function removeAttrUpgrade(p, key) {
+  const ups = (p.wahana && p.wahana.ups) || [];
+  if (!ups.includes(key)) return { ok: false };
+  p.wahana.ups = ups.filter(k => k !== key);
+  addLog(`${ATTR_UPGRADES[p.type][key].icon} ${ATTR_UPGRADES[p.type][key].name} dihentikan di ${p.name}.`, 'warn', p.id);
+  return { ok: true };
+}
 function simWahana(p, d) {
   if (p.openedDay == null) { p.openedDay = d; addLog(`🎡 ${p.name} dibuka untuk umum!`, 'good', p.id); }
   const city = CITIES[p.city];
@@ -627,15 +656,20 @@ function simWahana(p, d) {
   else { attract = 0.6; cap = A.perOp * 40; }
   const pf = clamp(Math.exp(-1.2 * (W.ticket / (A.ref * (S.priceIndex || 1)) - 1)), 0.1, 2);
   const demandBase = A.rides ? city.tourism * attract * fit : A.base * (city.tourism / 1300) * fit * fit;
-  const potential = demandBase * sea * wk * pf * ratingF(p) * eventMult(p, d) * (0.9 + S.brand / 500) * 0.9 * (0.75 + 0.25 * avgCondAttr(p));
+  const G = attrGrowth(p, d);
+  const potential = demandBase * sea * wk * pf * ratingF(p) * eventMult(p, d) * (0.9 + S.brand / 500) * 0.9 * (0.75 + 0.25 * avgCondAttr(p)) * G.mult;
   const opCap = st.op * A.perOp;
   const served = Math.round(Math.min(potential, cap, opCap));
   const queue = potential > opCap ? 1 - opCap / Math.max(1, potential) : 0;
-  W.visitors = served; W.potential = Math.round(potential); W.queue = queue;
+  // pesanan antar (ojol): tidak butuh kursi, tapi dapur/kru tetap terbatas
+  const deliv = G.delivery && st.op ? Math.round(Math.min(potential * G.delivery, st.op * A.perOp * 0.5)) : 0;
+  W.visitors = served; W.potential = Math.round(potential); W.queue = queue; W.delivery = deliv;
+  W.limit = !st.op ? 'crew' : potential > opCap ? 'crew' : potential > cap ? 'cap' : 'demand';
   const L = p.ledger;
-  const tix = served * W.ticket, fnb = served * A.fnb;
-  L.gross += tix; L.extra += fnb; L.cogs += served * A.cogs; L.visitors += served;
-  addCash(tix + fnb - served * A.cogs);
+  const tix = served * W.ticket, fnb = served * (A.fnb + G.spend);
+  const dRev = deliv * (W.ticket + G.spend), comm = tix * G.comm + dRev * 0.2;
+  L.gross += tix + dRev; L.extra += fnb; L.comm += comm; L.cogs += (served + deliv) * A.cogs; L.visitors += served + deliv;
+  addCash(tix + fnb + dRev - comm - (served + deliv) * A.cogs);
   const nrev = poisson(served / (A.rides ? 450 : 60));
   for (let i = 0; i < nrev; i++) {
     const sc = clamp(4.0 + (attract - 0.6) * 0.9 - queue * 2.2 + (A.ref - W.ticket) / A.ref * 0.7 + (st.mgr ? 0.1 : 0) + (fit - 1) * 0.4 + gauss() * 0.5, 1, 5);
@@ -661,6 +695,7 @@ function fixedCosts(p, factor) {
   f.fac += p.rooms.filter(r => r.pool && r.st !== 'BUILD').length * PRIVATE_POOL.monthly;
   f.mkt = p.marketing || 0;
   f.wahana = isAttr(p) ? p.capex * PROP_TYPES[p.type].attraction.maint : 0;
+  f.ups = isAttr(p) ? attrGrowth(p).monthly : 0;
   for (const k in f) f[k] = Math.round(f[k] * factor);
   f.total = Object.values(f).reduce((a, b) => a + b, 0);
   return f;
@@ -940,21 +975,43 @@ function unitYield(p) {
   const eff = Math.max(est, g * 0.9);
   return { est, eff, y: eff * 12 / p.unitSale.price, yEst: est * 12 / p.unitSale.price };
 }
+// Peluang unit laku per hari + faktor-faktornya (dipakai simulasi & UI strategi)
+function unitSaleChance(p) {
+  const U = p.unitSale, { y } = unitYield(p);
+  const base = clamp(0.003 + (y - 0.08) * 0.22, 0, 0.07);
+  const f = [];
+  f.push(['Brand Loonars ' + Math.round(S.brand), 0.55 + S.brand / 100]);
+  if (staffCount(p, 'marketing')) f.push(['Ada staf marketing', 1.25]);
+  if (!isOperating(p)) f.push(['Pre-sale (belum beroperasi)', 0.6]);
+  const good = p.reports.slice(-3).filter(r => r.opDays > 20 && r.net > 0).length;
+  if (good) f.push([`Track record: ${good} bulan laba positif`, 1 + 0.15 * good]);
+  if (p.ratingCount >= 10) { const r = propRating(p); if (r >= 4.5) f.push(['Rating ≥ 4,5', 1.15]); else if (r < 3.8) f.push(['Rating di bawah 3,8', 0.7]); }
+  if (U.agent) f.push(['Agen properti (fee 5%)', 1.6]);
+  if ((U.openUntil || 0) > S.day) f.push([`Open house (sampai ${fmtDate(U.openUntil, false)})`, 2.5]);
+  const prob = clamp(base * f.reduce((a, x) => a * x[1], 1), 0, 0.25);
+  return { y, base, prob, perMonth: 1 - Math.pow(1 - prob, 30), factors: f };
+}
+function holdOpenHouse(p) {
+  const U = p.unitSale, cost = 15e6;
+  if ((U.openUntil || 0) > S.day) return { ok: false, msg: 'Open house masih berjalan' };
+  if ((U.openNext || 0) > S.day) return { ok: false, msg: 'Open house berikutnya bisa ' + fmtDate(U.openNext, false) };
+  if (!canAfford(cost)) return { ok: false, msg: 'Kas tidak cukup' };
+  addCash(-cost); U.openUntil = S.day + 21; U.openNext = S.day + 60; U.active = true;
+  addLog(`🥂 Open house investor di ${p.name} (${fmtS(cost)}): calon pembeli diajak melihat unit & laporan keuangan. Peluang unit laku ×2,5 selama 3 minggu.`, 'info', p.id);
+  return { ok: true };
+}
 function unitSaleTick(p, d) {
   const sold = p.investors.reduce((a, i) => a + i.units, 0);
   if (sold >= p.rooms.length) { p.unitSale.active = false; addLog(`🏷️ Semua unit ${p.name} sudah terjual.`, 'good', p.id); return; }
-  const { y } = unitYield(p);
-  let prob = clamp(0.003 + (y - 0.08) * 0.22, 0, 0.07) * (0.55 + S.brand / 100) * (staffCount(p, 'marketing') ? 1.25 : 1);
-  if (!isOperating(p)) prob *= 0.6; // pre-sale lebih sulit
-  if (!chance(prob)) return;
+  if (!chance(unitSaleChance(p).prob)) return;
   const price = p.unitSale.price;
   const name = pick(UNIT_BUYER_NAMES);
   const ex = p.investors.find(i => i.name === name);
   if (ex) { ex.units++; }
   else p.investors.push({ name, units: 1, price, guarantee: p.unitSale.guarantee, gLeft: p.unitSale.guarantee ? p.unitSale.months : 0, day: d, total: 0 });
-  const fee = price * 0.025;
+  const feePct = p.unitSale.agent ? 0.05 : 0.025, fee = price * feePct;
   addCash(price - fee);
-  addLog(`🤝 ${name} membeli 1 unit ${p.name} seharga ${fmtS(price)} (fee agen 2,5%). Ia mendapat bagian dari pool 70% + 12 malam menginap/tahun${p.unitSale.guarantee ? ' + jaminan ' + fmtS(p.unitSale.guarantee) + '/bulan' : ''}.`, 'gold', p.id);
+  addLog(`🤝 ${name} membeli 1 unit ${p.name} seharga ${fmtS(price)} (fee agen ${p.unitSale.agent ? '5' : '2,5'}%). Ia mendapat bagian dari pool 70% + 12 malam menginap/tahun${p.unitSale.guarantee ? ' + jaminan ' + fmtS(p.unitSale.guarantee) + '/bulan' : ''}.`, 'gold', p.id);
   milestone('unit');
 }
 
@@ -1041,7 +1098,7 @@ function feasibility(type, pl, concept) {
   const fixed = (650000 + 3e6) * (T.fixedMult || 1) + lease / 12;
   if (T.attraction) {
     const A = T.attraction;
-    const vis = A.rides ? Math.min(WAHANA_RIDES.bianglala.cap, city.tourism * WAHANA_RIDES.bianglala.attract * fit * 0.95) : A.base * (city.tourism / 1300) * fit * fit * 0.95;
+    const vis = (A.rides ? Math.min(WAHANA_RIDES.bianglala.cap, city.tourism * WAHANA_RIDES.bianglala.attract * fit * 0.95) : A.base * (city.tourism / 1300) * fit * fit * 0.95) * 0.95;
     const ops = Math.max(2, Math.ceil(vis * 1.9 / A.perOp));
     const gross = vis * 30.4 * (A.ticket * pi + A.fnb - A.cogs);
     const net = gross - (ops + 2) * wage - T.core * A.maint - fixed;
