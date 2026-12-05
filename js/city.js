@@ -444,7 +444,7 @@ function marketInfo(cityId, d) {
 function segPick(r, wts) { let s = 0; for (const k in wts) s += wts[k]; let x = r() * s; for (const k in wts) { x -= wts[k]; if (x <= 0) return k; } return Object.keys(wts)[0]; }
 function makePersona(seed, map, fixedKind) {
   const r = mulberry32(hashStr(seed));
-  const cityId = map.city, th = themeFor(map.did), C = CITIES[cityId];
+  const cityId = map.city, th = map.theme || themeFor(map.did), C = CITIES[cityId];
   const kind = fixedKind || segPick(r, th.mix);
   const foreign = kind === 'asing';
   let origin, name, fem, look;

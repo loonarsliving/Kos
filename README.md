@@ -22,6 +22,7 @@ Mekanik permainan mengikuti model bisnis Loonars Private Living (repo `villa`):
 - **Tab 🏡 Villa.** Kompleks villa bergaya game farming retro (piksel tampak atas): tiap kamar berupa pondok, lengkap dengan private pool, jalan tanah, dan pagar kayu. Isinya hidup: tamu datang membawa koper dan pulang, housekeeping menyapu kamar kotor, resepsionis (atau kamu sendiri) di lobby. Ketuk tamu yang antre untuk check-in, ikon 🧹 untuk membersihkan, ikon 🧳 untuk check-out, dan petak "+" untuk membangun kamar.
 - **Peta Jogja asli.** Letaknya mengikuti geografi Jogja (dipadatkan): Merapi di utara, sumbu Merapi–Tugu–Malioboro–Kraton–Laut Selatan, Ring Road, Kali Progo/Code/Opak, Jl. Magelang (Mlati), Jl. Kaliurang, Jl. Solo ke Prambanan, Jl. Wates ke YIA, Jl. Parangtritis ke pantai.
 - **🚶 Jalan-jalan.** Karakter owner bisa berjalan di lobby & halaman villa (menyapa staf dan tamu), keluar ke jalan distrik, naik Trans Jogja dari halte, dan menyusuri Tugu & Malioboro. Pejalan kaki (turis, turis asing, mahasiswa, warga, pedagang angkringan, tukang becak, ojol) bisa ditanya soal penginapan & budget, daerah favorit, keramaian, dan pendapat tentang Loonars. Jawaban mereka berasal dari data simulasi (harga pasar, musim, event, pesaing, brand, rating) dan dicatat di **📓 Catatan survei**.
+- **🏞️ Tempat wisata (tahap 1, Jogja).** Bisa dikunjungi dengan berjalan kaki: Lereng Merapi · Lava Tour (Bunker Kaliadem, Batu Alien, jeep), Pantai Parangtritis (gumuk pasir, andong, paralayang), Bukit Menoreh · Kalibiru (gardu pandang, Waduk Sermo, kebun), Kraton & Alun-alun Kidul (beringin kembar, masangin, odong-odong), dan Candi Prambanan (panggung Ramayana). Masuk lewat halte, papan arah di jalan distrik, tombol di panel distrik/kota, atau ketuk landmark di peta. Tiap tempat punya papan info (jumlah pengunjung, usaha yang cocok), papan peluang usaha dengan studi kasar, dan papan "lahan disewakan" yang langsung membuka lahan di peta. Pejalan kaki bisa ditanya "kalau dibangun usaha X di sini, laku?" — jawabannya mengikuti kecocokan lokasi dan diringkas di 📓 Catatan survei.
 - **HP.** Di layar ≤ 820px peta tampil penuh, dengan menu bawah (Peta, Properti, Bisnis, Kabar, Belajar, Menu). Panel lain muncul sebagai lembar dari bawah. Peta bisa dicubit untuk zoom, dan modal tampil layar penuh.
 
 ## Main bersama (multiplayer)
@@ -69,6 +70,7 @@ Setelah itu buka http://localhost:8000. Untuk Vercel, `vercel.json` sudah menunj
 | `js/scene.js` | Scene villa animasi (karakter chibi, interaksi ketuk) |
 | `js/walk.js` | Mode jalan-jalan: karakter owner, lobby & halaman villa, dialog staf/tamu |
 | `js/city.js` | Jalan-jalan di kota: Tugu & Malioboro, jalan distrik, pejalan kaki & survei pasar |
+| `js/spots.js` | Tempat wisata yang bisa dikunjungi & pertanyaan potensi usaha |
 | `js/ui.js` | Panel, modal manajemen, keputusan, mentor |
 | `js/mp.js` | Multiplayer: koneksi Supabase, jam dunia, klaim lahan, sinkron, faktor persaingan |
 | `js/main.js` | Loop permainan & kecepatan waktu |

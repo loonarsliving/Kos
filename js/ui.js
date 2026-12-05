@@ -179,6 +179,7 @@ const UI = {
     const d = districtOf(pl.city, pl.district);
     let h = `<button class="shx" data-act="sheet">✕</button><div class="ph"><div class="pt">${d.name}</div><div class="psub">${d.area}, ${CITIES[pl.city].name}</div></div>`;
     h += `<button class="btn sm ghost" style="margin:0 0 8px" data-act="walk" data-m="${pl.city === 'jogja' && d.id === 'malioboro' ? 'tugu' : 'street:' + d.id}">🚶 Jalan-jalan & survei di ${d.name}</button>`;
+    { const sid = pl.city === 'jogja' && spotOfDistrict(d.id); if (sid) h += `<button class="btn sm ghost" style="margin:0 0 8px" data-act="walk" data-m="spot:${sid}">${SPOTS[sid].icon}Kunjungi ${SPOTS[sid].name}</button>`; }
     h += `<div class="dinfo"><div>💰 Harga pasar Standard <b>${fmtS(refADR(d))}</b>/malam</div><div>📊 Okupansi pasar ±<b>${pct(d.baseOcc)}</b></div><div>🌏 Tamu asing ±<b>${pct(d.foreign)}</b></div><div>🏷️ ${esc(d.tags)}</div></div>`;
     const rv = !st.propId && MP.rivalAt(id);
     if (rv) h += rivalCard(rv);
@@ -217,10 +218,23 @@ const UI = {
     }
     el.innerHTML = h;
   },
+  spotPanel(id) {
+    const sp = SPOTS[id], d = districtOf(sp.city, sp.did), el = $('#panel');
+    MapView.selected = null;
+    if (isMobile()) this.sheet('panel');
+    const top = BUILD_TYPES.filter(t => t !== 'wahana').map(t => [t, locationFit(t, d)]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    el.innerHTML = `<button class="shx" data-act="sheet">✕</button><div class="ph"><div class="pt">${sp.icon}${sp.name}</div><div class="psub">Tempat wisata · dekat ${d.name}</div></div>
+      <div class="dinfo"><div>👥 Pengunjung hari ini ±<b>${spotVisitors(id)}</b></div><div>💡 Cocok untuk: ${top.map(([t]) => PROP_TYPES[t].icon + ' ' + PROP_TYPES[t].name).join(', ')}</div></div>
+      <button class="btn full" data-act="walk" data-m="spot:${id}">🚶 Jalan-jalan ke ${sp.name}</button>
+      <div class="note" style="margin-top:8px">Temui wisatawan, pedagang & pemandu. Tanyakan "kalau dibangun usaha di sini, laku?" untuk menguji ide usahamu sebelum menyewa lahan.</div>`;
+  },
   panelDefault() {
     const C = CITIES[S.city];
     let h = `<div class="ph"><div class="pt">${C.name}</div><div class="psub">${esc(C.desc)}</div></div>`;
-    h += `<button class="btn full ghost" data-act="walk" data-m="city">🚶 ${S.city === 'jogja' ? 'Jalan-jalan ke Tugu & Malioboro' : 'Jalan-jalan di kota'} — tanya pejalan kaki soal pasar</button><div class="sec-t">Distrik</div>`;
+    h += `<button class="btn full ghost" data-act="walk" data-m="city">🚶 ${S.city === 'jogja' ? 'Jalan-jalan ke Tugu & Malioboro' : 'Jalan-jalan di kota'} — tanya pejalan kaki soal pasar</button>`;
+    const sps = spotsOfCity(S.city);
+    if (sps.length) { h += `<div class="sec-t">Tempat wisata</div><div class="spots">`; for (const k of sps) h += `<button class="btn sm ghost" data-act="walk" data-m="spot:${k}">${SPOTS[k].icon}${SPOTS[k].name}</button>`; h += '</div>'; }
+    h += `<div class="sec-t">Distrik</div>`;
     for (const d of C.districts) {
       const free = genCityMap(S.city).plots.filter(p => p.district === d.id && (S.plots[p.id] || {}).status === 'available').length;
       h += `<div class="drow"><div><b>${d.name}</b><div class="note">${esc(d.tags)}</div></div><div class="dr">${fmtS(refADR(d))}<small>okupansi ${pct(d.baseOcc)} · ${free} lahan</small></div></div>`;

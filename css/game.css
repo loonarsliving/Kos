@@ -483,3 +483,4 @@ body.mp .mponly{display:flex!important}
 .cost .row small{font-size:10.5px;color:#7A6A58;font-weight:500}
 .cost .row.tot{border-top:1.5px dashed var(--border);margin-top:2px;padding-top:4px}
 .cost .note{margin:2px 0 0}
+.spots{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.spots .btn{flex:1 1 45%}

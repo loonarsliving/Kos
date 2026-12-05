@@ -85,6 +85,8 @@ const MapView = {
     const r = this.rel(e), w = this.toWorld(r.x, r.y);
     const pl = this.plotAt(w.x, w.y);
     this.selected = pl ? pl.id : null;
+    const lm = !pl && typeof spotOfLandmark === 'function' ? CITIES[S.city].landmarks.find(l => spotOfLandmark(l.name) && Math.hypot(w.x - (l.x + 0.5) * TS, w.y - (l.y + 0.5) * TS) < TS * 1.6) : null;
+    if (lm) { UI.spotPanel(spotOfLandmark(lm.name)); return; }
     UI.selectPlot(pl ? pl.id : null);
   },
   focusPlot(plotId) {
