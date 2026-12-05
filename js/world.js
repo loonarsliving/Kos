@@ -6,6 +6,77 @@
 // U kota, M gunung, A bandara, T kebun teh
 const WORLD = { maps: {} };
 
+// Peta Jogja mengikuti geografi asli (dipadatkan): Merapi di utara, sumbu
+// filosofi Merapi–Tugu–Malioboro–Kraton–Laut Selatan, Ring Road, Kali Progo
+// (batas Kulon Progo), Kali Code & Opak, Jl. Magelang, Jl. Solo ke Prambanan,
+// Jl. Wates ke YIA, Jl. Parangtritis ke pantai.
+function buildRealJogja(t, used, set, inb, r) {
+  const W = GRID_W, H = GRID_H;
+  const fill = (x0, y0, x1, y1, v, p = 1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (inb(x, y) && r() < p) t[y][x] = v; };
+  // sawah Sleman, Bantul & Kulon Progo, hutan lereng Merapi, Menoreh & Gunungkidul
+  fill(11, 2, 33, 7, 'S', 0.55);
+  fill(11, 17, 34, 22, 'S', 0.7);
+  fill(1, 9, 9, 20, 'S', 0.45);
+  fill(12, 0, 27, 3, 'F', 0.6);
+  fill(0, 0, 8, 7, 'F', 0.75);
+  fill(34, 13, 39, 23, 'F', 0.7);
+  // laut selatan & pantai
+  for (let x = 0; x < W; x++) { const c = x < 12 ? 23 : x > 33 ? 23 : 24; for (let y = c; y < H; y++) t[y][x] = 'O'; }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (t[y][x] !== 'O')
+    for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0]]) if (inb(x + dx, y + dy) && t[y + dy][x + dx] === 'O') { t[y][x] = 'B'; break; }
+  fill(23, 22, 29, 22, 'B');                                  // gumuk pasir Parangtritis
+  // sungai
+  const river = pts => { for (let i = 0; i < pts.length - 1; i++) { let [x, y] = pts[i]; const [x1, y1] = pts[i + 1];
+    while (x !== x1 || y !== y1) { if (t[y][x] !== 'O' && t[y][x] !== 'B') t[y][x] = 'W'; if (y !== y1) y += Math.sign(y1 - y); else x += Math.sign(x1 - x); }
+    if (t[y][x] !== 'O' && t[y][x] !== 'B') t[y][x] = 'W'; } };
+  river([[11, 0], [11, 5], [10, 6], [10, 15], [9, 16], [9, 23]]);           // Kali Progo
+  river([[25, 4], [25, 17], [26, 17]]);                          // Kali Code
+  river([[34, 1], [34, 17], [26, 17], [26, 23]]); // Kali Opak
+  // kota di dalam Ring Road
+  for (let y = 8; y <= 18; y++) for (let x = 14; x <= 27; x++) if (t[y][x] !== 'W' && r() < 0.85) t[y][x] = 'U';
+  fill(29, 10, 33, 14, 'U', 0.45);                              // koridor Jl. Solo (Maguwo)
+  // gunung & bandara
+  const lmk = CITIES.jogja.landmarks;
+  for (const lm of lmk) {
+    if (lm.kind === 'volcano') for (let dy = 0; dy < 3; dy++) for (let dx = -3 + dy; dx <= 3 - dy; dx++) { const yy = lm.y + 2 - dy; set(lm.x + dx, yy, 'M'); if (inb(lm.x + dx, yy)) used[yy][lm.x + dx] = true; }
+    else if (lm.kind === 'airport') { for (let dx = -2; dx <= 3; dx++) for (let dy = 0; dy < 2; dy++) { set(lm.x + dx, lm.y + dy, 'A'); if (inb(lm.x + dx, lm.y + dy)) used[lm.y + dy][lm.x + dx] = true; } }
+    else if (lm.kind !== 'label' && inb(lm.x, lm.y)) used[lm.y][lm.x] = true;
+  }
+  // jalan
+  const road = (x, y) => { if (inb(x, y) && !['O', 'M', 'A'].includes(t[y][x])) { t[y][x] = 'R'; used[y][x] = true; } };
+  const line = pts => { for (let i = 0; i < pts.length - 1; i++) { let [x, y] = pts[i]; const [x1, y1] = pts[i + 1];
+    road(x, y);
+    while (x !== x1 || y !== y1) {
+      const ex = Math.abs(x1 - x), ey = Math.abs(y1 - y);
+      if (ex >= ey && x !== x1) x += Math.sign(x1 - x); else y += Math.sign(y1 - y);
+      road(x, y);
+    } } };
+  line([[13, 7], [28, 7], [28, 19], [13, 19], [13, 7]]);                  // Ring Road
+  line([[20, 7], [20, 13]]);                                               // Jl. Mangkubumi – Malioboro
+  line([[21, 2], [21, 7]]);                                                // Jl. Kaliurang
+  line([[19, 3], [31, 3]]);                                                // jalan wisata Kaliurang
+  line([[13, 9], [39, 9]]);                                                // Jl. Godean – Sudirman – Jl. Solo
+  line([[18, 7], [18, 5], [16, 5], [16, 3], [14, 3], [14, 1], [12, 1], [12, 0]]);                                                // Jl. Magelang
+  line([[20, 13], [22, 13], [22, 23]]);                                    // Jl. Parangtritis
+  line([[19, 16], [24, 16]]);                                              // Jl. Prawirotaman
+  line([[28, 12], [33, 12]]);                                              // Jl. Babarsari
+  line([[13, 13], [4, 13], [4, 20]]);                                      // Jl. Wates → YIA
+  line([[28, 15], [33, 15], [37, 17]]);                                    // Jl. Wonosari
+  line([[22, 21], [37, 21]]);                                              // jalan pantai selatan
+  for (const [x, y] of [[19, 14], [21, 14]]) if (inb(x, y)) used[y][x] = true; // alun-alun & kraton
+  // kavling (posisi tetap; urutan: lahan besar dulu, lalu kecil — id stabil)
+  return {
+    kaliurang: [[22, 4], [26, 4], [19, 4], [22, 1], [25, 1], [28, 1], [30, 4]],
+    mlati: [[12, 5], [14, 5], [11, 8], [11, 11]],
+    malioboro: [[18, 10], [21, 10], [18, 12]],
+    prawirotaman: [[23, 14], [20, 17], [23, 17]],
+    seturan: [[29, 10], [32, 10], [29, 13], [32, 13]],
+    kulonprogo: [[6, 10], [6, 14], [1, 11], [2, 14], [2, 17], [5, 18]],
+    parangtritis: [[29, 18], [32, 18], [23, 22], [27, 22], [30, 22], [35, 19]],
+  };
+}
+
+
 function genCityMap(cityId) {
   if (WORLD.maps[cityId]) return WORLD.maps[cityId];
   const city = CITIES[cityId];
@@ -17,6 +88,10 @@ function genCityMap(cityId) {
   const inb = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
   const set = (x, y, v) => { if (inb(x, y)) t[y][x] = v; };
 
+  const real = city.layout === 'real';
+  let fixed = null;
+  if (real) fixed = buildRealJogja(t, used, set, inb, r);
+  else {
   // laut
   const sea = city.theme.sea || '';
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -78,16 +153,20 @@ function genCityMap(cityId) {
   for (let y = 3; y < H; y++) if (roadable(mainX, y)) { t[y][mainX] = 'R'; used[y][mainX] = true; }
   for (const ry of [8, 17]) for (let x = 2; x < W - 1; x++) if (roadable(x, ry)) { t[ry][x] = 'R'; used[ry][x] = true; }
 
+  }
+  const mainX = real ? 20 : 20;
+  const roadable = (x, y) => inb(x, y) && t[y][x] !== 'O' && t[y][x] !== 'M' && t[y][x] !== 'A';
+
   // distrik: jalan dalam + kavling
   const plots = [];
-  for (const d of city.districts) {
+  for (const d of fixed ? [] : city.districts) {
     const [x0, y0, w, h] = d.rect;
     const roadY = y0 + Math.min(2, h - 1);
     for (let x = x0; x < x0 + w; x++) if (roadable(x, roadY)) { t[roadY][x] = 'R'; used[roadY][x] = true; }
     // sambungkan ke jalan utama
     const dir = mainX > x0 ? 1 : -1;
     let cx = dir > 0 ? x0 + w - 1 : x0;
-    while (cx !== mainX && inb(cx, roadY)) { if (roadable(cx, roadY)) { t[roadY][cx] = 'R'; used[roadY][cx] = true; } cx += dir; }
+    while (cx !== mainX && inb(cx, roadY)) { if (real && t[roadY][cx] === 'R' && (cx < x0 || cx >= x0 + w)) break; if (roadable(cx, roadY)) { t[roadY][cx] = 'R'; used[roadY][cx] = true; } cx += dir; }
     // sambungkan vertikal jika jalan tidak menyentuh apa-apa
     // jalan cabang vertikal di tengah distrik agar kavling punya akses jalan
     const vx = x0 + Math.floor(w / 2);
@@ -123,6 +202,15 @@ function genCityMap(cityId) {
       for (let yy = py; yy < py + n; yy++) for (let xx = px; xx < px + n; xx++) { used[yy][xx] = true; if (t[yy][xx] === 'U') t[yy][xx] = 'G'; }
       plots.push({ id: cityId + '-' + d.id + '-' + (idx++), city: cityId, district: d.id, x: px, y: py, size, n });
     }
+  }
+
+  if (fixed) for (const d of city.districts) {
+    const sizes = [...Array(d.plotsL).fill('L'), ...Array(d.plotsS).fill('S')];
+    sizes.forEach((size, i) => {
+      const [px, py] = fixed[d.id][i], n = size === 'L' ? 3 : 2;
+      for (let yy = py; yy < py + n; yy++) for (let xx = px; xx < px + n; xx++) { used[yy][xx] = true; t[yy][xx] = 'G'; }
+      plots.push({ id: cityId + '-' + d.id + '-' + i, city: cityId, district: d.id, x: px, y: py, size, n });
+    });
   }
 
   // pepohonan acak di rumput

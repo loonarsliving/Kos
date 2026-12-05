@@ -45,7 +45,7 @@
       <div id="ticker" data-act="bnav" data-v="log"><i>📰</i><span id="ticker-t">Selamat datang!</span></div>
       <div id="decisions"></div>
       <div id="mentor"></div>
-      <button id="walkfab" class="walkfab" data-act="walk" title="Jalan-jalan di villa"><span>🚶</span>Jalan-jalan</button>
+      <button id="walkfab" class="walkfab" data-act="walk" data-m="city" title="Jalan-jalan di kota"><span>🚶</span>Jalan-jalan</button>
       <div class="zoom"><button data-act="zoom" data-z="in">＋</button><button data-act="zoom" data-z="out">－</button></div>
       <div class="legend"><span class="lg av"></span>Lahan disewakan <span class="lg tp"></span>Bisa diakuisisi ($) <span class="lg own"></span>Loonars</div>
     </section>
@@ -76,6 +76,7 @@
 <div id="walk">
   <canvas id="walkcv"></canvas>
   <button id="w-x" class="w-x" title="Kembali ke peta (Esc)">✕</button>
+  <button id="w-note" class="w-note" title="Catatan survei pasar">📓</button>
   <div id="w-hint" class="w-hint"></div>
   <div id="w-pad" class="w-pad">
     <div class="dpad"><button data-dir="u">▲</button><button data-dir="l">◀</button><button data-dir="r">▶</button><button data-dir="d">▼</button></div>
@@ -147,6 +148,7 @@
 <script src="js/scene.js"></script>
 <script src="js/mp.js"></script>
 <script src="js/walk.js"></script>
+<script src="js/city.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
 </body>

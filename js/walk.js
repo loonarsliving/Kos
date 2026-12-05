@@ -114,6 +114,7 @@ function makeLobby(p) {
   for (let x = 0; x < w; x++) { for (let y = 0; y < 3; y++) S_(x, y); S_(x, 10); }
   for (let y = 0; y < h; y++) { S_(0, y); S_(13, y); }
   solid[10 * w + 6] = 0; solid[10 * w + 7] = 0;               // pintu ke halaman
+  solid[5 * w] = 0; solid[6 * w] = 0;                         // pintu depan ke jalan
   for (let x = 8; x <= 11; x++) S_(x, 4);                     // meja resepsionis
   S_(1, 7); S_(2, 7); S_(3, 7);                               // sofa
   S_(2, 8);                                                   // meja kopi
@@ -132,11 +133,12 @@ function makeLobby(p) {
   const objs = [
     { x: 2.5 * TILE, y: 3 * TILE + 2, r: 18, icon: '📋', label: 'Papan laporan', talk: () => Walk.talkBoard(p) },
     { x: 4.9 * TILE, y: 3 * TILE + 10, r: 16, icon: '📚', label: 'Rak brosur', talk: () => Walk.talkBrochure(p) },
-    { x: 7 * TILE, y: 10 * TILE + 4, r: 18, icon: '🚪', label: 'Ke halaman villa', door: 'garden' },
+    { x: 7 * TILE, y: 10 * TILE + 4, r: 18, icon: '🚪', label: 'Ke halaman villa', door: 'garden', entry: 'fromLobby' },
+    { x: TILE, y: 6 * TILE + 10, r: 18, icon: '🚶', label: 'Keluar ke jalan', door: 'street:' + p.district, entry: 'villa:' + p.id },
   ];
   return {
     id: 'lobby', name: 'Lobby ' + p.name, w, h, solid, furn, objs,
-    entries: { start: { x: 7 * TILE, y: 8 * TILE + 8, face: 'u' }, fromGarden: { x: 7 * TILE, y: 9 * TILE + 8, face: 'u' } },
+    entries: { start: { x: 7 * TILE, y: 8 * TILE + 8, face: 'u' }, fromGarden: { x: 7 * TILE, y: 9 * TILE + 8, face: 'u' }, fromStreet: { x: 2 * TILE, y: 6 * TILE + 8, face: 'r' } },
     bg: g => drawLobbyBg(g, w, h, p),
     walkArea: [[1, 5, 12, 9]],
   };
@@ -179,6 +181,8 @@ function drawLobbyBg(g, w, h, p) {
   // pintu depan (keset)
   px(g, 6 * TILE, 10 * TILE, 2 * TILE, TILE, '#C98B55'); px(g, 6 * TILE + 3, 10 * TILE + 3, 2 * TILE - 6, 8, '#6E8B3D');
   px(g, 0, 0, 1, h * TILE, PO); px(g, w * TILE - 1, 0, 1, h * TILE, PO);
+  // pintu depan (kiri) ke jalan
+  px(g, 0, 5 * TILE - 4, TILE, 2 * TILE + 4, PO); px(g, 1, 5 * TILE - 3, TILE - 2, 2 * TILE + 2, '#9FDBF7'); px(g, 1, 5 * TILE + 12, TILE - 2, 2, '#FFFFFF'); px(g, 0, 7 * TILE - 2, TILE, 2, '#6E8B3D');
 }
 function drawDesk(g, x, y, p) {
   const W = 4 * TILE;
@@ -226,7 +230,7 @@ function makeGarden(p) {
   const trees = [[21 * TILE - 6, 4 * TILE], [21 * TILE - 6, 11 * TILE], [TILE + 4, 13 * TILE + 8], [20 * TILE, 14 * TILE]];
   for (const [tx, ty] of trees) { S_(Math.floor(tx / TILE), Math.floor((ty - 2) / TILE)); furn.push({ y: ty, draw: g => pixTree(g, tx, ty, 1.4) }); }
   for (const lx of [8 * TILE + 8, 14 * TILE + 8]) furn.push({ y: 14 * TILE + 6, draw: (g, t) => wLamp(g, lx, 14 * TILE + 6, t) });
-  objs.push({ x: 11 * TILE, y: (h - 1) * TILE + 6, r: 20, icon: '🏠', label: 'Ke lobby', door: 'lobby' });
+  objs.push({ x: 11 * TILE, y: (h - 1) * TILE + 6, r: 20, icon: '🏠', label: 'Ke lobby', door: 'lobby', entry: 'fromGarden' });
   return {
     id: 'garden', name: 'Halaman ' + p.name, w, h, solid, furn, objs, slots, n,
     entries: { start: { x: 11 * TILE, y: 13 * TILE + 8, face: 'u' }, fromLobby: { x: 11 * TILE, y: 14 * TILE, face: 'u' } },
@@ -295,19 +299,20 @@ const Walk = {
   on: false, pid: null, map: null, maps: {}, player: null, npcs: [], keys: {}, dir: null, target: null, dlg: null,
   cam: { x: 0, y: 0 }, k: 3, last: 0, near: null, day: -1, bgCache: {}, chatted: {},
 
-  open(pid) {
-    const p = P(pid) || S.props.find(x => x.type !== 'wahana');
-    if (!p || p.type === 'wahana') { UI.toast('Bangun villa dulu untuk jalan-jalan di dalamnya.'); return; }
-    this.pid = p.id; this.on = true; this.chatted = this.chatted || {};
+  open(pid, mapId, entry) {
+    const p = P(pid) || (!mapId && S.props.find(x => x.type !== 'wahana' && x.city === S.city));
+    if (mapId === 'city' || (!mapId && (!p || p.type === 'wahana'))) { mapId = cityStartMap(); entry = 'start'; }
+    if (p && p.type !== 'wahana') this.pid = p.id;
+    this.on = true; this.chatted = this.chatted || {};
     UI.closeModal(); UI.sheet(null);
     $('#walk').classList.add('show'); document.body.classList.add('walking');
     this.cv = $('#walkcv'); this.g = this.cv.getContext('2d');
     this.resize();
-    this.go('lobby', 'start');
+    this.go(mapId || 'lobby', entry || 'start');
     this.dlg = null; this.renderDlg();
     if (!this.bound) this.bind();
     const sir = S.player.gender === 'F' ? 'Bu' : 'Pak';
-    this.hello = { text: `Selamat datang, ${sir} ${S.player.name.split(' ')[0]}! Jalan dengan tombol arah (atau ketuk tujuan), dekati orang lalu tekan 💬 untuk bicara.`, until: performance.now() + 6000 };
+    this.hello = { text: this.map.city ? `Selamat jalan-jalan, ${sir} ${S.player.name.split(' ')[0]}! Sapa pejalan kaki untuk tanya potensi pasar & opini mereka. Hasil survei tercatat di 📓.` : `Selamat datang, ${sir} ${S.player.name.split(' ')[0]}! Jalan dengan tombol arah (atau ketuk tujuan), dekati orang lalu tekan 💬 untuk bicara.`, until: performance.now() + 6500 };
   },
   close() {
     this.on = false; this.dlg = null;
@@ -317,18 +322,25 @@ const Walk = {
   prop() { return P(this.pid); },
 
   go(mapId, entry) {
-    const p = this.prop(); if (!p) { this.close(); return; }
-    this.map = mapId === 'lobby' ? makeLobby(p) : makeGarden(p);
+    entry = entry || 'start';
+    if (entry.startsWith('villa:')) this.pid = entry.slice(6);
+    if (mapId.startsWith('street:') && mapId.slice(7) === 'malioboro') mapId = 'tugu';
+    const p = this.prop();
+    if ((mapId === 'lobby' || mapId === 'garden') && !p) { this.close(); return; }
+    this.map = mapId === 'lobby' ? makeLobby(p) : mapId === 'garden' ? makeGarden(p) : makeCityMap(mapId, entry);
     this.bgKey = null;
     const e = this.map.entries[entry] || this.map.entries.start;
+    this.keys = {}; this.dir = null;
     this.player = { x: e.x, y: e.y, face: e.face, walking: false, look: ownerLook() };
     this.target = null;
     this.spawn();
-    this.toastMap = { text: (mapId === 'lobby' ? '🛎️ ' : '🌿 ') + this.map.name, until: performance.now() + 2200 };
+    this.toastMap = { text: (this.map.icon || (mapId === 'lobby' ? '🛎️ ' : '🌿 ')) + this.map.name, until: performance.now() + 2400 };
+    $('#w-note').style.display = this.map.city ? '' : 'none';
   },
 
   // ---------- NPC ----------
   spawn() {
+    if (this.map.city) return this.spawnCity();
     const p = this.prop(), m = this.map, list = [];
     this.day = S.day;
     const rnd = mulberry32(hashStr(p.id + ':' + S.day + ':' + m.id));
@@ -388,6 +400,7 @@ const Walk = {
   // ---------- loop ----------
   update(dt, t) {
     if (S.day !== this.day) { const px0 = this.player; this.spawn(); this.player = px0; }
+    if (this.map.tick) this.map.tick(dt, t);
     const pl = this.player;
     let dx = 0, dy = 0;
     if (!this.dlg) {
@@ -438,7 +451,9 @@ const Walk = {
   checkDoor() {
     const pl = this.player, m = this.map;
     if (m.id === 'lobby' && pl.y > 10 * TILE + 2) this.go('garden', 'fromLobby');
+    else if (m.id === 'lobby' && pl.x < 8) this.go('street:' + this.prop().district, 'villa:' + this.pid);
     else if (m.id === 'garden' && pl.y > (m.h - 1) * TILE + 4) this.go('lobby', 'fromGarden');
+    else if (m.exits) for (const x of m.exits) if (x.test(pl)) { this.go(x.to, x.entry); break; }
   },
 
   resize() {
@@ -460,33 +475,34 @@ const Walk = {
     cx = Math.round(cx); cy = Math.round(cy);
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.imageSmoothingEnabled = false;
-    g.fillStyle = m.id === 'lobby' ? '#3B2A20' : '#5DA24E'; g.fillRect(0, 0, this.cv.width, this.cv.height);
+    g.fillStyle = m.fill || (m.id === 'lobby' ? '#3B2A20' : '#5DA24E'); g.fillRect(0, 0, this.cv.width, this.cv.height);
     g.setTransform(k, 0, 0, k, -cx * k, -cy * k);
     // latar (dicache per peta)
-    const key = m.id + ':' + this.pid + ':' + (m.n || 0);
+    const key = m.id + ':' + (m.city ? m.key : this.pid) + ':' + (m.n || 0);
     if (this.bgKey !== key) {
-      const c = document.createElement('canvas'); c.width = MW; c.height = MH;
-      const cg = c.getContext('2d'); cg.imageSmoothingEnabled = false; m.bg(cg);
+      const BS = 3, c = document.createElement('canvas'); c.width = MW * BS; c.height = MH * BS;   // latar 3× agar teks papan tajam
+      const cg = c.getContext('2d'); cg.imageSmoothingEnabled = false; cg.scale(BS, BS); m.bg(cg);
       this.bgCanvas = c; this.bgKey = key;
     }
-    g.drawImage(this.bgCanvas, 0, 0);
+    g.drawImage(this.bgCanvas, 0, 0, MW, MH);
     // objek + karakter, urut berdasarkan y
     const items = m.furn.map(f => ({ y: f.y, draw: f.draw }));
     const pl = this.player;
     items.push({ y: pl.y, draw: (gg, tt) => chibi(gg, pl.x, pl.y, pl.look, tt, pl.face, pl.walking) });
     for (const n of this.npcs) items.push({ y: n.y, draw: (gg, tt) => this.drawNpc(gg, n, tt) });
+    if (m.movers) for (const v of m.movers) items.push({ y: v.y, draw: (gg, tt) => v.draw(gg, tt) });
     items.sort((a, b) => a.y - b.y);
     for (const it of items) it.draw(g, t);
     // overlay tajam (gelembung & label) di koordinat layar
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     const sx = x => (x - cx) * k / this.dpr, sy = y => (y - cy) * k / this.dpr;
     for (const n of this.npcs) {
-      const ic = n.alert ? '❗' : n.kind === 'arrival' ? '🛎️' : null;
+      const ic = n.alert ? '❗' : n.kind === 'arrival' ? '🛎️' : n.kind === 'walker' && !this.chatted['w:' + n.pid] && n.icon && this.dist(n) < 150 ? n.icon : null;
       if (ic) drawBubble(g, sx(n.x), sy(n.y - 27), ic, t, n.alert ? '#FFE3E0' : '#FFF9EC');
     }
     if (this.near && !this.dlg) {
       const e = this.near;
-      const lbl = e.label || (e.kind === 'mentor' ? 'Mentor' : e.s ? e.s.name.split(' ')[0] : e.b ? e.b.g.name.split(' ')[0] : '');
+      const lbl = e.label || (e.kind === 'mentor' ? 'Mentor' : e.s ? e.s.name.split(' ')[0] : e.b ? e.b.g.name.split(' ')[0] : e.per ? e.per.short : '');
       drawBubble(g, sx(e.x), sy(e.y - (e.label ? 14 : 30)), '💬 ' + lbl, t, '#FFFFFF');
     }
     if (this.target && !this.target.ent) { const ax = sx(this.target.x), ay = sy(this.target.y); g.strokeStyle = '#FFC23D'; g.lineWidth = 2; g.beginPath(); g.ellipse(ax, ay, 7, 3, 0, 0, 7); g.stroke(); }
@@ -502,6 +518,7 @@ const Walk = {
   },
   drawNpc(g, n, t) {
     if (n.kind === 'mentor') { chibi(g, n.x, n.y, n.look, t, n.face, false, { wave: this.near === n }); return; }
+    if (n.kind === 'walker') { if (n.prop) n.prop(g, n, t); chibi(g, n.x, n.y, n.look, t, n.face, n.walking, { bag: n.bag, bagCol: n.bagCol, sit: n.sit }); return; }
     const sad = n.kind === 'staff' ? n.s.morale < 35 : n.b && n.alert;
     chibi(g, n.x, n.y, n.look, t, n.face, n.walking, { bag: n.bag, broom: n.broom && !n.walking, sad, bagCol: SHIRT[(n.b ? n.b.id : 0) % SHIRT.length] });
   },
@@ -527,6 +544,7 @@ const Walk = {
     });
     $('#w-act').addEventListener('click', e => { e.preventDefault(); this.action(); });
     $('#w-x').addEventListener('click', () => this.close());
+    $('#w-note').addEventListener('click', e => { e.preventDefault(); if (!this.dlg) this.showSurvey(); });
     $('#wdlg').addEventListener('click', e => { if (!e.target.closest('button')) this.advance(); });
     // ketuk peta: jalan ke titik / ke orang
     this.cv.addEventListener('pointerdown', e => {
@@ -546,7 +564,7 @@ const Walk = {
     if (this.near) this.talkTo(this.near);
   },
   talkTo(e) {
-    if (e.door) { this.go(e.door, e.door === 'garden' ? 'fromLobby' : 'fromGarden'); return; }
+    if (e.door) { this.go(e.door, e.entry); return; }
     // saling berhadapan
     const pl = this.player;
     if (Math.abs(e.x - pl.x) > Math.abs(e.y - pl.y)) { pl.face = e.x < pl.x ? 'l' : 'r'; } else pl.face = e.y < pl.y ? 'u' : 'd';
@@ -556,6 +574,7 @@ const Walk = {
     if (e.kind === 'staff') return this.talkStaff(e.s, e);
     if (e.kind === 'guest') return this.talkGuest(e.b, e);
     if (e.kind === 'arrival') return this.talkArrival(e.b, e);
+    if (e.kind === 'walker') return this.talkWalker(e);
   },
 
   // ---------- dialog ----------

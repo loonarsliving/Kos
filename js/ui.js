@@ -90,7 +90,7 @@ const UI = {
     $('#b-dec').textContent = nd; $('#b-dec').style.display = nd ? 'inline-block' : 'none';
     if (this._cash != null && Math.abs(S.cash - this._cash) >= 1) { cash.classList.remove('bump'); void cash.offsetWidth; cash.classList.add('bump'); }
     this._cash = S.cash;
-    $('#walkfab').style.display = S.props.some(x => x.type !== 'wahana') ? 'flex' : 'none';
+    $('#walkfab').style.display = 'flex';
     if (MP.on) {
       const ranked = [...MP.players.values()].sort((a, b) => (b.id === MP.me ? m.valuation : b.valuation) - (a.id === MP.me ? m.valuation : a.valuation));
       const rk = ranked.findIndex(x => x.id === MP.me) + 1;
@@ -178,6 +178,7 @@ const UI = {
     const st = S.plots[id] || { status: 'available' };
     const d = districtOf(pl.city, pl.district);
     let h = `<button class="shx" data-act="sheet">✕</button><div class="ph"><div class="pt">${d.name}</div><div class="psub">${d.area}, ${CITIES[pl.city].name}</div></div>`;
+    h += `<button class="btn sm ghost" style="margin:0 0 8px" data-act="walk" data-m="${pl.city === 'jogja' && d.id === 'malioboro' ? 'tugu' : 'street:' + d.id}">🚶 Jalan-jalan & survei di ${d.name}</button>`;
     h += `<div class="dinfo"><div>💰 Harga pasar Standard <b>${fmtS(refADR(d))}</b>/malam</div><div>📊 Okupansi pasar ±<b>${pct(d.baseOcc)}</b></div><div>🌏 Tamu asing ±<b>${pct(d.foreign)}</b></div><div>🏷️ ${esc(d.tags)}</div></div>`;
     const rv = !st.propId && MP.rivalAt(id);
     if (rv) h += rivalCard(rv);
@@ -213,7 +214,8 @@ const UI = {
   },
   panelDefault() {
     const C = CITIES[S.city];
-    let h = `<div class="ph"><div class="pt">${C.name}</div><div class="psub">${esc(C.desc)}</div></div><div class="sec-t">Distrik</div>`;
+    let h = `<div class="ph"><div class="pt">${C.name}</div><div class="psub">${esc(C.desc)}</div></div>`;
+    h += `<button class="btn full ghost" data-act="walk" data-m="city">🚶 ${S.city === 'jogja' ? 'Jalan-jalan ke Tugu & Malioboro' : 'Jalan-jalan di kota'} — tanya pejalan kaki soal pasar</button><div class="sec-t">Distrik</div>`;
     for (const d of C.districts) {
       const free = genCityMap(S.city).plots.filter(p => p.district === d.id && (S.plots[p.id] || {}).status === 'available').length;
       h += `<div class="drow"><div><b>${d.name}</b><div class="note">${esc(d.tags)}</div></div><div class="dr">${fmtS(refADR(d))}<small>okupansi ${pct(d.baseOcc)} · ${free} lahan</small></div></div>`;
@@ -292,7 +294,7 @@ const UI = {
         });
         break;
       }
-      case 'walk': Walk.open(ds.p); break;
+      case 'walk': Walk.open(ds.p, ds.m); break;
       case 'openWorld': this.sheet(null); this.openModal({ kind: 'world', tab: ds.tab || 'peringkat' }); break;
       case 'mpCreate': Game.mpCreate(); break;
       case 'mpJoin': Game.mpJoin(); break;

@@ -339,7 +339,11 @@ function drawLandmark(g, lm) {
     g.fillStyle = '#FFF'; for (let i = 0; i < 6 * TS; i += 16) g.fillRect(X - 2 * TS + i, Y + 26, 8, 2);
     g.fillStyle = '#ECF0F1'; g.fillRect(X + TS, Y + 6, 12, 2); g.fillRect(X + TS + 4, Y + 2, 3, 10);
   }
-  if (lm.kind !== 'tea') {
+  if (lm.kind === 'label') {
+    g.font = 'italic 700 10px Nunito, sans-serif'; g.textAlign = 'center';
+    g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.7)'; g.strokeText(lm.name, X + TS / 2, Y + TS / 2);
+    g.fillStyle = 'rgba(40,60,80,.85)'; g.fillText(lm.name, X + TS / 2, Y + TS / 2);
+  } else if (lm.kind !== 'tea') {
     g.font = '600 9px Nunito, sans-serif'; g.textAlign = 'center';
     g.fillStyle = 'rgba(0,0,0,.55)'; const w = g.measureText(lm.name).width + 8;
     const ly = lm.kind === 'volcano' ? Y + 3 * TS - 6 : Y + 40;

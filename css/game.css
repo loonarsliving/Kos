@@ -452,6 +452,7 @@ body.mp .mponly{display:flex!important}
 #walk.show{display:block}
 #walkcv{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
 .w-x{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px;width:44px;height:44px;border-radius:14px;background:#FF6B5E;color:#fff;border:2.5px solid var(--line);font-size:20px;font-weight:900;box-shadow:0 3px 0 var(--line);z-index:3}
+.w-note{position:absolute;top:calc(62px + env(safe-area-inset-top));right:10px;width:44px;height:44px;border-radius:14px;background:#FFF9EC;border:2.5px solid var(--line);font-size:22px;box-shadow:0 3px 0 var(--line);z-index:3}
 .w-hint{position:absolute;top:calc(12px + env(safe-area-inset-top));left:12px;right:66px;color:#fff;font-weight:800;font-size:13px;text-shadow:0 2px 0 rgba(0,0,0,.6);pointer-events:none;line-height:1.35}
 .w-pad{position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:flex-end;padding:0 16px;pointer-events:none}
 .w-pad.hide{display:none}
