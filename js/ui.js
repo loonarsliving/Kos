@@ -179,7 +179,7 @@ const UI = {
     const d = districtOf(pl.city, pl.district);
     let h = `<button class="shx" data-act="sheet">✕</button><div class="ph"><div class="pt">${d.name}</div><div class="psub">${d.area}, ${CITIES[pl.city].name}</div></div>`;
     h += `<button class="btn sm ghost" style="margin:0 0 8px" data-act="walk" data-m="${pl.city === 'jogja' && d.id === 'malioboro' ? 'tugu' : 'street:' + d.id}">🚶 Jalan-jalan & survei di ${d.name}</button>`;
-    { const sid = pl.city === 'jogja' && spotOfDistrict(d.id); if (sid) h += `<button class="btn sm ghost" style="margin:0 0 8px" data-act="walk" data-m="spot:${sid}">${SPOTS[sid].icon}Kunjungi ${SPOTS[sid].name}</button>`; }
+    { const sid = spotOfDistrict(d.id); if (sid) h += `<button class="btn sm ghost" style="margin:0 0 8px" data-act="walk" data-m="spot:${sid}">${SPOTS[sid].icon}Kunjungi ${SPOTS[sid].name}</button>`; }
     h += `<div class="dinfo"><div>💰 Harga pasar Standard <b>${fmtS(refADR(d))}</b>/malam</div><div>📊 Okupansi pasar ±<b>${pct(d.baseOcc)}</b></div><div>🌏 Tamu asing ±<b>${pct(d.foreign)}</b></div><div>🏷️ ${esc(d.tags)}</div></div>`;
     const rv = !st.propId && MP.rivalAt(id);
     if (rv) h += rivalCard(rv);
@@ -799,7 +799,9 @@ function renderCities() {
   return '<div class="cards2">' + CITY_ORDER.map(cid => {
     const C = CITIES[cid];
     const un = S.unlocked[cid];
-    return `<div class="card ${un ? 'has' : ''}"><div class="ct">${C.name}</div><div class="note">${esc(C.desc)}</div><div class="note">Distrik: ${C.districts.map(d => d.name + ' (' + fmtS(refADR(d)) + ')').join(', ')}</div>
+    const sps = spotsOfCity(cid);
+    const trip = sps.length ? `<div class="note" style="margin-top:6px"><b>🧭 Survei lapangan${un ? '' : ' (sebelum ekspansi)'}:</b> jalan-jalan & tanya wisatawan</div><div class="spots">${sps.map(k => `<button class="btn sm ghost" data-act="walk" data-m="spot:${k}">${SPOTS[k].icon}${SPOTS[k].name}</button>`).join('')}</div>` : '';
+    return `<div class="card ${un ? 'has' : ''}"><div class="ct">${C.name}</div><div class="note">${esc(C.desc)}</div>${trip}<div class="note">Distrik: ${C.districts.map(d => d.name + ' (' + fmtS(refADR(d)) + ')').join(', ')}</div>
       ${un ? `<button class="btn sm" data-act="city" data-c="${cid}">Lihat peta</button>` : `<div class="row"><span>Biaya studi pasar, izin & tim lokal</span><b>${fmtS(C.unlockCost)}</b></div><div class="row"><span>Syarat</span><b>${C.needProps} properti beroperasi (kamu ${n})</b></div><button class="btn sm" data-act="unlock" data-c="${cid}" ${n < C.needProps ? 'disabled' : ''}>Ekspansi ke ${C.short}</button>`}</div>`;
   }).join('') + '</div>';
 }

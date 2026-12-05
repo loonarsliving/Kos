@@ -103,18 +103,28 @@ function unitName(p, type) { const T = PROP_TYPES[p.type]; return (T.units && T.
 function plotFits(type, size) { const pl = PROP_TYPES[type].plot; return pl === 'SL' || pl === size; }
 
 // Kecocokan lokasi: "analogi" pasar. 1 = normal, >1 = magnet tamu, <1 = sepi.
-// Jogja ditetapkan per distrik; kota lain diturunkan dari ciri distriknya.
+// Ditetapkan per distrik (semua kota); distrik baru tanpa data diturunkan dari cirinya.
 const LOCATION_FIT = {
-  villa:     { kaliurang: 1.1,  mlati: 1.1,  kulonprogo: 1.05, parangtritis: 1.0, prawirotaman: 0.95, seturan: 0.9, malioboro: 0.9 },
-  resort:    { kaliurang: 1.25, parangtritis: 1.2, kulonprogo: 1.05, mlati: 0.95, malioboro: 0.85, prawirotaman: 0.8, seturan: 0.7 },
-  glamping:  { kaliurang: 1.5,  kulonprogo: 1.35, parangtritis: 1.2, mlati: 0.95, prawirotaman: 0.45, seturan: 0.4, malioboro: 0.3 },
-  homestay:  { prawirotaman: 1.25, malioboro: 1.2, seturan: 1.15, mlati: 1.0, kaliurang: 1.0, kulonprogo: 0.95, parangtritis: 0.95 },
-  hostel:    { prawirotaman: 1.45, malioboro: 1.35, seturan: 1.05, parangtritis: 0.6, mlati: 0.55, kaliurang: 0.45, kulonprogo: 0.35 },
-  cafe:      { prawirotaman: 1.4, seturan: 1.4, malioboro: 1.3, kaliurang: 1.2, mlati: 1.0, parangtritis: 0.9, kulonprogo: 0.8 },
-  jeep:      { kaliurang: 1.7, mlati: 0.25, parangtritis: 0.3, kulonprogo: 0.3, seturan: 0.15, prawirotaman: 0.12, malioboro: 0.1 },
-  beachclub: { parangtritis: 1.6, kulonprogo: 0.5, kaliurang: 0.1, mlati: 0.1, seturan: 0.1, prawirotaman: 0.1, malioboro: 0.1 },
-  agro:      { kulonprogo: 1.4, mlati: 1.3, kaliurang: 1.25, parangtritis: 0.7, seturan: 0.3, prawirotaman: 0.25, malioboro: 0.2 },
-  wahana:    { mlati: 1.1, kulonprogo: 1.05, kaliurang: 1.0, parangtritis: 1.0, seturan: 0.9, prawirotaman: 0.7, malioboro: 0.7 },
+  villa:     { kaliurang: 1.1,  mlati: 1.1,  kulonprogo: 1.05, parangtritis: 1.0, prawirotaman: 0.95, seturan: 0.9, malioboro: 0.9,
+             lembang: 1.15, dago: 0.9, braga: 0.8, ciwidey: 1.1, batu: 1.15, malangkota: 0.85, bromo: 0.9, ubud: 1.3, canggu: 1.25, seminyak: 1.2, uluwatu: 1.35, kotabajo: 0.95, batugosok: 1.2 },
+  resort:    { kaliurang: 1.25, parangtritis: 1.2, kulonprogo: 1.05, mlati: 0.95, malioboro: 0.85, prawirotaman: 0.8, seturan: 0.7,
+             lembang: 1.25, dago: 0.8, braga: 0.7, ciwidey: 1.15, batu: 1.1, malangkota: 0.7, bromo: 1.0, ubud: 1.35, canggu: 1.0, seminyak: 1.1, uluwatu: 1.45, kotabajo: 0.9, batugosok: 1.5 },
+  glamping:  { kaliurang: 1.5,  kulonprogo: 1.35, parangtritis: 1.2, mlati: 0.95, prawirotaman: 0.45, seturan: 0.4, malioboro: 0.3,
+             lembang: 1.45, dago: 0.5, braga: 0.3, ciwidey: 1.55, batu: 1.2, malangkota: 0.35, bromo: 1.4, ubud: 1.3, canggu: 0.6, seminyak: 0.3, uluwatu: 0.9, kotabajo: 0.7, batugosok: 1.2 },
+  homestay:  { prawirotaman: 1.25, malioboro: 1.2, seturan: 1.15, mlati: 1.0, kaliurang: 1.0, kulonprogo: 0.95, parangtritis: 0.95,
+             lembang: 1.0, dago: 1.15, braga: 1.2, ciwidey: 1.0, batu: 1.15, malangkota: 1.15, bromo: 1.3, ubud: 1.25, canggu: 1.0, seminyak: 0.9, uluwatu: 0.8, kotabajo: 1.2, batugosok: 0.7 },
+  hostel:    { prawirotaman: 1.45, malioboro: 1.35, seturan: 1.05, parangtritis: 0.6, mlati: 0.55, kaliurang: 0.45, kulonprogo: 0.35,
+             lembang: 0.45, dago: 1.25, braga: 1.35, ciwidey: 0.4, batu: 0.6, malangkota: 1.3, bromo: 0.9, ubud: 0.9, canggu: 1.4, seminyak: 1.1, uluwatu: 0.9, kotabajo: 1.45, batugosok: 0.4 },
+  cafe:      { prawirotaman: 1.4, seturan: 1.4, malioboro: 1.3, kaliurang: 1.2, mlati: 1.0, parangtritis: 0.9, kulonprogo: 0.8,
+             lembang: 1.3, dago: 1.5, braga: 1.4, ciwidey: 1.0, batu: 1.2, malangkota: 1.4, bromo: 0.8, ubud: 1.35, canggu: 1.5, seminyak: 1.45, uluwatu: 1.1, kotabajo: 1.3, batugosok: 0.8 },
+  jeep:      { kaliurang: 1.7, mlati: 0.25, parangtritis: 0.3, kulonprogo: 0.3, seturan: 0.15, prawirotaman: 0.12, malioboro: 0.1,
+             lembang: 0.9, dago: 0.15, braga: 0.1, ciwidey: 0.5, batu: 0.6, malangkota: 0.15, bromo: 1.75, ubud: 0.3, canggu: 0.15, seminyak: 0.1, uluwatu: 0.2, kotabajo: 0.2, batugosok: 0.1 },
+  beachclub: { parangtritis: 1.6, kulonprogo: 0.5, kaliurang: 0.1, mlati: 0.1, seturan: 0.1, prawirotaman: 0.1, malioboro: 0.1,
+             lembang: 0.1, dago: 0.1, braga: 0.1, ciwidey: 0.1, batu: 0.1, malangkota: 0.1, bromo: 0.1, ubud: 0.1, canggu: 1.6, seminyak: 1.55, uluwatu: 1.5, kotabajo: 1.1, batugosok: 1.35 },
+  agro:      { kulonprogo: 1.4, mlati: 1.3, kaliurang: 1.25, parangtritis: 0.7, seturan: 0.3, prawirotaman: 0.25, malioboro: 0.2,
+             lembang: 1.4, dago: 0.3, braga: 0.2, ciwidey: 1.45, batu: 1.5, malangkota: 0.3, bromo: 0.7, ubud: 1.2, canggu: 0.3, seminyak: 0.2, uluwatu: 0.2, kotabajo: 0.3, batugosok: 0.2 },
+  wahana:    { mlati: 1.1, kulonprogo: 1.05, kaliurang: 1.0, parangtritis: 1.0, seturan: 0.9, prawirotaman: 0.7, malioboro: 0.7,
+             lembang: 1.2, dago: 0.8, braga: 0.6, ciwidey: 0.9, batu: 1.4, malangkota: 0.8, bromo: 0.4, ubud: 0.5, canggu: 0.5, seminyak: 0.5, uluwatu: 0.4, kotabajo: 0.3, batugosok: 0.2 },
 };
 function locationFit(type, d) {
   const T = LOCATION_FIT[type];
@@ -138,13 +148,13 @@ function fitLabel(f) { return f >= 1.3 ? ['Sangat cocok', 'great'] : f >= 0.95 ?
 function fitReason(type, d, f) {
   const good = f >= 0.95;
   const R = {
-    glamping: good ? `Wisatawan ${d.name} mencari alam & udara terbuka — glamping jadi pengalaman unik.` : `Di ${d.name} orang datang untuk kota, belanja & kuliner — jarang yang mau tidur di tenda.`,
+    glamping: good ? `Wisatawan ${d.name} mencari alam & udara terbuka — glamping jadi pengalaman unik.` : `Wisatawan ${d.name} datang untuk ${d.tags} — jarang yang mau tidur di tenda.`,
     homestay: good ? `Banyak wisatawan hemat & keluarga mencari penginapan sederhana di ${d.name}.` : `Permintaan penginapan murah di ${d.name} tipis.`,
     hostel: good ? `${d.name} ramai backpacker & turis asing yang mencari bed murah dan teman jalan.` : `Backpacker jarang menginap di ${d.name} — terlalu jauh dari keramaian.`,
     cafe: good ? `${d.name} penuh anak muda/turis yang suka nongkrong & foto.` : `Lalu-lalang orang di ${d.name} sedikit, kafe akan sepi.`,
-    jeep: good ? `Lereng Merapi: jeep lava tour adalah atraksi wajib turis.` : `Tidak ada gunung berapi di ${d.name} — tidak ada yang mencari jeep wisata.`,
+    jeep: good ? (d.id === 'kaliurang' ? `Lereng Merapi: jeep lava tour adalah atraksi wajib turis.` : `${d.name} dekat kawah/gunung: tur jeep adalah atraksi wajib turis.`) : `Tidak ada gunung berapi di ${d.name} — tidak ada yang mencari jeep wisata.`,
     beachclub: good ? `Pantai & sunset ${d.name} cocok untuk beach club.` : `${d.name} tidak di tepi pantai — beach club tanpa laut tidak menarik.`,
-    agro: good ? `Suasana desa & sawah ${d.name} cocok untuk wisata edukasi dan outbound.` : `${d.name} terlalu urban untuk agrowisata.`,
+    agro: good ? `Suasana desa & sawah ${d.name} cocok untuk wisata edukasi dan outbound.` : `Pengunjung ${d.name} datang untuk ${d.tags}, bukan wisata kebun & desa.`,
     resort: good ? `Wisatawan ${d.name} mau membayar mahal untuk resort dengan pemandangan.` : `Lahan & suasana ${d.name} kurang mendukung resort.`,
     villa: good ? `Villa diminati keluarga & pasangan di ${d.name}.` : `Villa kurang dicari di ${d.name}.`,
     wahana: good ? `Mudah dijangkau keluarga dari kota.` : `Kurang strategis untuk taman rekreasi keluarga.`,

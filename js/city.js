@@ -463,7 +463,9 @@ function makePersona(seed, map, fixedKind) {
   const seg = kind === 'mahasiswa' ? 'backpacker' : kind === 'turis' || kind === 'asing' ? segPick(r, th.seg) : null;
   const pi = S.priceIndex || 1;
   const band = { keluarga: [450, 1300], pasangan: [350, 950], backpacker: [120, 380], bisnis: [400, 850] }[seg || 'pasangan'];
-  const budget = Math.round((band[0] + r() * (band[1] - band[0])) * (foreign ? 1.15 : 1) * pi / 25) * 25000;
+  const avgADR = c => CITIES[c].districts.reduce((a, d) => a + d.refADR, 0) / CITIES[c].districts.length;
+  const cf = clamp(avgADR(cityId) / avgADR('jogja'), 0.8, 3);
+  const budget = Math.round((band[0] + r() * (band[1] - band[0])) * (foreign ? 1.15 : 1) * pi * cf / 25) * 25000;
   // daerah incaran: preferensi segmen × daya tarik pasar
   const pref = {
     keluarga: { kaliurang: 3, parangtritis: 2, mlati: 1.3, kulonprogo: 1.3, malioboro: 1.2 },
