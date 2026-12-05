@@ -231,11 +231,12 @@ function makeAcqTarget(plot, r = Math.random) {
 // ---------------------------------------------------------------------
 const SAVE_KEY = 'loonars_tycoon_save_v1';
 function saveGame(silent) {
+  if (typeof MP !== 'undefined' && MP.on) { MP.saveLocal(); if (!silent) { UI.toast('💾 Tersimpan (cloud setiap ±1 menit)'); MP.sync(true).catch(() => {}); } return true; }
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(S));
-    if (!silent) toast('💾 Permainan disimpan');
+    if (!silent) UI.toast('💾 Permainan disimpan');
     return true;
-  } catch (e) { toast('Gagal menyimpan: ' + e.message); return false; }
+  } catch (e) { UI.toast('Gagal menyimpan: ' + e.message); return false; }
 }
 function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } }
 function loadGame() {
@@ -258,7 +259,7 @@ function importSave(file, cb) {
   const fr = new FileReader();
   fr.onload = () => {
     try { const s = JSON.parse(fr.result); if (!s.version || !s.props) throw new Error('format salah'); S = s; for (const c in S.unlocked) genCityMap(c); cb(true); }
-    catch (e) { toast('File simpanan tidak valid'); cb(false); }
+    catch (e) { UI.toast('File simpanan tidak valid'); cb(false); }
   };
   fr.readAsText(file);
 }

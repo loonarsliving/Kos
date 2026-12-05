@@ -152,7 +152,7 @@ function wahanaBoost(p) {
   return 1 + Math.min(0.15, n * 0.07);
 }
 function baseDemandFactor(p) {
-  return reachInfo(p).factor * ratingF(p) * (0.9 + S.brand / 500) * wahanaBoost(p) * (0.75 + 0.25 * avgCond(p));
+  return reachInfo(p).factor * ratingF(p) * (0.9 + S.brand / 500) * wahanaBoost(p) * (0.75 + 0.25 * avgCond(p)) * (typeof MP !== 'undefined' && MP.on ? MP.compFactor(p) : 1);
 }
 
 // ---------------------------------------------------------------------
@@ -839,6 +839,7 @@ function milestone(id) {
   const n = parseInt((M.reward.match(/\d+/) || [0])[0]);
   S.brand = clamp(S.brand + n, 0, 100);
   addLog(`🏆 Pencapaian: ${M.t}! (${M.reward})`, 'gold');
+  mpPost(`🏆 ${S.player.name}: ${M.t}`);
   if (window.UI) UI.toast('🏆 ' + M.t);
 }
 function checkMilestones() {
@@ -904,7 +905,7 @@ function simCompany(d) {
     S.negDays++;
     if (S.negDays === 1) addLog('⚠️ Kas perusahaan NEGATIF. Segera cari dana (pinjaman / investor / jual unit).', 'bad');
     if (S.negDays === 30) { addLog('🚨 Kas negatif 30 hari. 30 hari lagi perusahaan dinyatakan bangkrut!', 'bad'); if (window.UI) UI.toast('🚨 Kas negatif 30 hari!'); }
-    if (S.negDays >= 60) { S.gameOver = true; if (window.UI) UI.onGameOver(); }
+    if (S.negDays >= 60) { S.gameOver = true; mpPost(`💥 ${S.player.name} bangkrut.`); if (window.UI) UI.onGameOver(); }
   } else S.negDays = 0;
   // event kedaluwarsa
   S.events = S.events.filter(e => e.to >= d);
@@ -1011,6 +1012,7 @@ function leaseAndBuild(plotId, type, name, concept) {
   addCash(-total);
   const p = createProperty({ type, city: pl.city, district: pl.district, plotId, name, capex: T.core, concept: type === 'villa' ? (concept || 'excellent') : null });
   S.plots[plotId] = { status: 'leased', leaseYearly: lease, leaseUntil: S.day + 365, propId: p.id };
+  mpPost(`${S.player.name} menyewa lahan di ${d.name} & membangun ${T.name} “${name}”.`);
   addLog(`📝 Sewa lahan ${d.name} ${fmtS(lease)}/tahun & mulai bangun ${T.name} “${name}” (${fmtS(T.core)}, ${T.coreDays} hari).`, 'gold', p.id);
   checkMilestones();
   return { ok: true, p };
@@ -1106,6 +1108,7 @@ function unlockCity(cid) {
   addCash(-C.unlockCost);
   S.unlocked[cid] = true;
   initCityPlots(cid);
+  mpPost(`${S.player.name} ekspansi ke ${C.name}!`);
   addLog(`🗺️ Ekspansi ke ${C.name}! Studi pasar, perizinan & tim lokal: ${fmtS(C.unlockCost)}.`, 'gold');
   checkMilestones();
   return { ok: true };
@@ -1119,6 +1122,7 @@ function buyTarget(tid) {
   addCash(-(T.price + rebrand));
   const p = takeOver(T, 'bought');
   p.capex = T.price + rebrand;
+  mpPost(`${S.player.name} membeli ${T.name} di ${districtOf(T.city, T.district).name}.`);
   addLog(`🏢 ${T.name} dibeli ${fmtS(T.price)} + rebranding ${fmtS(rebrand)} → kini “${p.name}”.`, 'gold', p.id);
   return { ok: true, p };
 }
@@ -1137,6 +1141,7 @@ function startOperator(T, guarantee) {
   const p = takeOver(T, 'operator');
   p.owner = { name: 'Pemilik ' + T.name, guarantee, until: S.day + 365 * T.years, sat: 65 };
   p.capex = 0;
+  mpPost(`${S.player.name} kini mengelola ${T.name} sebagai operator.`);
   addLog(`🤝 Pemilik ${T.name} setuju! Loonars menjadi operator (70% pemilik / 30% Loonars, jaminan ${fmtS(guarantee)}/bulan). Rebranding ${fmtS(rebrand)}.`, 'gold', p.id);
   checkMilestones();
 }

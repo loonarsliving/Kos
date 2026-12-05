@@ -376,7 +376,9 @@ function drawPlot(g, pl, now, hover, sel) {
   const st = S.plots[pl.id] || { status: 'available' };
   const X = pl.x * TS, Y = pl.y * TS, W = pl.n * TS;
   const p = st.propId ? P(st.propId) : null;
-  if (st.status === 'available') {
+  const rv = !p && typeof MP !== 'undefined' ? MP.rivalAt(pl.id) : null;
+  if (rv) drawRival(g, X, Y, W, rv, now, st);
+  else if (st.status === 'available') {
     g.fillStyle = '#E8CF98'; rr(g, X + 2, Y + 2, W - 4, W - 4, 6); g.fill();
     g.fillStyle = 'rgba(120,80,30,.08)';
     for (let i = 6; i < W - 4; i += 8) g.fillRect(X + 4, Y + i, W - 8, 2);
@@ -543,10 +545,58 @@ function drawWahana(g, X, Y, W, p, now) {
   for (let i = 0; i < v; i++) { g.fillStyle = ['#E74C3C', '#F1C40F', '#3498DB', '#FFF'][i % 4]; g.fillRect(X + 8 + ((i * 37 + Math.floor(now / 900) * 3) % (W - 16)), Y + 56 + ((i * 19) % 16), 2, 2); }
 }
 
+// properti milik owner lain (multiplayer)
+function drawRival(g, X, Y, W, rv, now, st) {
+  const i = rv.info, col = rv.player.color || '#999';
+  if (i.nego) {
+    drawHotel(g, X, Y, W, null, false);
+    g.fillStyle = col; g.beginPath(); g.arc(X + W - 6, Y + 6, 6, 0, 7); g.fill();
+    g.fillStyle = '#FFF'; g.font = '900 8px Nunito'; g.textAlign = 'center'; g.fillText('…', X + W - 6, Y + 9);
+  } else if (i.building) {
+    g.fillStyle = '#A98B5D'; g.fillRect(X + 2, Y + 2, W - 4, W - 4);
+    g.fillStyle = 'rgba(0,0,0,.08)'; for (let k = 6; k < W; k += 9) g.fillRect(X + 3, Y + k, W - 6, 3);
+    g.strokeStyle = col; g.lineWidth = 2; g.setLineDash([5, 4]); g.strokeRect(X + 3, Y + 3, W - 6, W - 6); g.setLineDash([]);
+    g.fillStyle = '#F39C12'; g.fillRect(X + W * 0.3, Y + 8, 2, W - 16); g.fillRect(X + W * 0.3, Y + 8, W * 0.45, 2);
+  } else if (i.type === 'hotel' || (st && st.status === 'thirdparty')) {
+    drawHotel(g, X, Y, W, null, true);
+    g.fillStyle = col; g.fillRect(X + 6, Y + 6, W - 14, 6);
+  } else {
+    g.fillStyle = i.type === 'wahana' ? '#7CC36B' : '#8FC46F'; g.fillRect(X + 2, Y + 2, W - 4, W - 4);
+    g.strokeStyle = col; g.lineWidth = 2; g.strokeRect(X + 3, Y + 3, W - 6, W - 6);
+    const n = clamp(Math.ceil((i.total || i.rooms || 1) / 2), 1, i.type === 'resort' ? 9 : 5);
+    const cols = n > 4 ? 3 : 2, cw = (W - 16) / cols, chh = Math.min(cw * 0.8, (W - 26) / Math.ceil(n / cols));
+    for (let k = 0; k < n; k++) {
+      const cx = X + 8 + (k % cols) * cw, cy = Y + 8 + Math.floor(k / cols) * (chh + 3);
+      drawJoglo(g, cx + 2, cy, cw - 6, chh, col, '#F4ECD8');
+      if (i.concept === 'private') { g.fillStyle = '#3FA7D6'; g.fillRect(cx + cw - 8, cy + chh * 0.6, 5, 4); }
+    }
+  }
+  // bendera pemilik
+  const fx = X + 6, fy = Y + 4 + Math.sin(now / 400 + X) * 0.6;
+  g.fillStyle = '#4A3426'; g.fillRect(fx, fy, 1.5, 14);
+  g.fillStyle = col; g.beginPath(); g.moveTo(fx + 1.5, fy); g.lineTo(fx + 11, fy + 3.5); g.lineTo(fx + 1.5, fy + 7); g.fill();
+  // nama
+  g.font = '800 8px Nunito, sans-serif'; g.textAlign = 'center';
+  const nm0 = rv.player.name + ' · ' + (i.name || 'Properti');
+  const nm = nm0.length > 24 ? nm0.slice(0, 23) + '…' : nm0;
+  const tw = g.measureText(nm).width + 10;
+  g.fillStyle = '#FFF9EC'; g.strokeStyle = col; g.lineWidth = 2;
+  rr(g, X + W / 2 - tw / 2, Y + W - 3, tw, 12, 6); g.fill(); g.stroke();
+  g.fillStyle = '#4A3426'; g.fillText(nm, X + W / 2, Y + W + 6);
+}
+function rivalTip(rv) {
+  const i = rv.info, who = `<span style="color:${rv.player.color}">●</span> Milik <b>${esc(rv.player.name)}</b>`;
+  if (i.nego) return `<b>${esc(i.name || 'Properti')}</b><br>${who} sedang bernegosiasi`;
+  if (i.building) return `<b>${esc(i.name)}</b><br>${who}<br>Sedang dibangun`;
+  if (i.type === 'wahana') return `<b>${esc(i.name)}</b><br>${who}<br>Wahana · ⭐ ${(i.rating || 0).toFixed(2)}`;
+  return `<b>${esc(i.name)}</b><br>${who}<br>${i.rooms} kamar · ${fmtS(i.price)}/malam · ⭐ ${(i.rating || 0).toFixed(2)}`;
+}
+
 // tooltip kavling
 function plotTip(pl) {
   const st = S.plots[pl.id] || { status: 'available' };
   const d = districtOf(pl.city, pl.district);
+  if (!st.propId && typeof MP !== 'undefined') { const rv = MP.rivalAt(pl.id); if (rv) return rivalTip(rv); }
   if (st.status === 'available') return `<b>Lahan disewakan — ${d.name}</b><br>${pl.size === 'L' ? 'Lahan besar (resort/wahana)' : 'Lahan villa (maks. 10 kamar)'}<br>Sewa ${fmtS(pl.size === 'L' ? d.leaseL : d.leaseS)}/tahun`;
   if (st.status === 'thirdparty') { const T = S.acq.find(a => a.plotId === pl.id); return T ? `<b>${esc(T.name)}</b><br>${T.kind}, ${T.rooms} kamar · rating ${T.rating.toFixed(1)}<br>${T.status === 'nego' ? 'Sedang negosiasi' : 'Bisa dibeli / dikelola (operator)'}` : 'Properti pihak ketiga'; }
   const p = P(st.propId);

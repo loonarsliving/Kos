@@ -20,6 +20,19 @@ Mekanik permainan mengikuti model bisnis Loonars Private Living (repo `villa`):
 - **Tab 🏡 Villa.** Kompleks villa bergaya game farming retro (piksel tampak atas): tiap kamar berupa pondok, lengkap dengan private pool, jalan tanah, dan pagar kayu. Isinya hidup: tamu datang membawa koper dan pulang, housekeeping menyapu kamar kotor, resepsionis (atau kamu sendiri) di lobby. Ketuk tamu yang antre untuk check-in, ikon 🧹 untuk membersihkan, ikon 🧳 untuk check-out, dan petak "+" untuk membangun kamar.
 - **HP.** Di layar ≤ 820px peta tampil penuh, dengan menu bawah (Peta, Properti, Bisnis, Kabar, Belajar, Menu). Panel lain muncul sebagai lembar dari bawah. Peta bisa dicubit untuk zoom, dan modal tampil layar penuh.
 
+## Main bersama (multiplayer)
+
+Banyak orang bisa bermain di satu kota yang sama; tiap perangkat menjadi owner Loonars masing-masing.
+
+- **Mulai.** Layar awal → 🌐 *Main bersama*. Buat dunia baru (pilih kecepatan: 1 menit, 5 menit, 15 menit, atau 1 jam per hari game), lalu bagikan kode 6 huruf atau link `?w=KODE`.
+- **Waktu.** Semua owner memakai kalender yang sama dan waktu tidak bisa dijeda. Saat offline, bisnis berjalan otomatis dan dikejar begitu pemain kembali.
+- **Lahan.** Setiap kavling hanya bisa dimiliki satu owner. Server memutuskan siapa yang lebih dulu, dan lahan owner lain tampil dengan bendera warna mereka. Pemain yang bangkrut melepas lahannya.
+- **Persaingan tamu.** Villa owner lain di distrik yang sama mengurangi permintaan tamu. Porsimu ditentukan oleh jumlah kamar, rating, dan harga dibanding harga wajar.
+- **Peringkat & kabar.** Peringkat menurut valuasi dan kabar dunia (sewa lahan, akuisisi, pencapaian) ada di pill 🌐 pada HUD.
+- **Pindah perangkat.** Dunia → Info → *kode pemain*, lalu tempel di perangkat lain.
+
+Server memakai Supabase, dengan tabel ber-prefix `tycoon_` (worlds, players, plots, feed, saves, secrets). Klien hanya bisa membaca data publik; semua perubahan lewat fungsi RPC yang memeriksa token pemain. Simulasi tetap berjalan di perangkat masing-masing.
+
 ## Menjalankan
 
 Game ini berupa situs statis tanpa build step. Buka `index.html` lewat web server apa saja, misalnya:
@@ -41,4 +54,5 @@ Setelah itu buka http://localhost:8000. Untuk Vercel, `vercel.json` sudah menunj
 | `js/map.js` | Peta kota bergaya city-builder (canvas), pinch zoom |
 | `js/scene.js` | Scene villa animasi (karakter chibi, interaksi ketuk) |
 | `js/ui.js` | Panel, modal manajemen, keputusan, mentor |
+| `js/mp.js` | Multiplayer: koneksi Supabase, jam dunia, klaim lahan, sinkron, faktor persaingan |
 | `js/main.js` | Loop permainan & kecepatan waktu |

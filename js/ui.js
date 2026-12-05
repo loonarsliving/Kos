@@ -90,6 +90,11 @@ const UI = {
     $('#b-dec').textContent = nd; $('#b-dec').style.display = nd ? 'inline-block' : 'none';
     if (this._cash != null && Math.abs(S.cash - this._cash) >= 1) { cash.classList.remove('bump'); void cash.offsetWidth; cash.classList.add('bump'); }
     this._cash = S.cash;
+    if (MP.on) {
+      const ranked = [...MP.players.values()].sort((a, b) => (b.id === MP.me ? m.valuation : b.valuation) - (a.id === MP.me ? m.valuation : a.valuation));
+      const rk = ranked.findIndex(x => x.id === MP.me) + 1;
+      $('#t-world').innerHTML = `<i>${MP.online ? '🌐' : '📴'}</i><div><label>${esc(MP.world.code)}</label><b>${rk ? '#' + rk + '/' + ranked.length : '…'}</b></div>`;
+    }
     if (this.sheetName === 'biz') $('#biz-stats').innerHTML = kpi('⭐ Brand', Math.round(S.brand) + '<small>/100</small>') + kpi('📈 Valuasi', fmtS(m.valuation)) + kpi('🥧 Sahammu', pct(S.ownership, 1));
   },
 
@@ -173,7 +178,9 @@ const UI = {
     const d = districtOf(pl.city, pl.district);
     let h = `<button class="shx" data-act="sheet">✕</button><div class="ph"><div class="pt">${d.name}</div><div class="psub">${d.area}, ${CITIES[pl.city].name}</div></div>`;
     h += `<div class="dinfo"><div>💰 Harga pasar Standard <b>${fmtS(refADR(d))}</b>/malam</div><div>📊 Okupansi pasar ±<b>${pct(d.baseOcc)}</b></div><div>🌏 Tamu asing ±<b>${pct(d.foreign)}</b></div><div>🏷️ ${esc(d.tags)}</div></div>`;
-    if (st.status === 'available') {
+    const rv = !st.propId && MP.rivalAt(id);
+    if (rv) h += rivalCard(rv);
+    else if (st.status === 'available') {
       const firstVilla = !S.props.some(x => x.type === 'villa');
       const lease = pl.size === 'L' ? d.leaseL : d.leaseS;
       h += `<div class="box"><div class="bt">${pl.size === 'L' ? 'Lahan besar' : 'Lahan villa'} disewakan</div>
@@ -242,10 +249,14 @@ const UI = {
       case 'tab': this.modal.tab = ds.tab; this.renderModal(); break;
       case 'close': this.closeModal(); break;
       case 'lease': {
-        const name = ($('#bname') || {}).value || 'Loonars Villa';
-        const r = leaseAndBuild(ds.plot, ds.type, name.trim() || 'Loonars Villa', ds.concept || null);
-        if (r.ok) { this.toast('🏗️ Pembangunan dimulai!'); this.sheet(null); this.openModal({ kind: 'prop', pid: r.p.id, tab: r.p.type === 'wahana' ? 'wahana' : 'kamar' }); }
-        res(r); break;
+        const name = (($('#bname') || {}).value || '').trim() || 'Loonars Villa';
+        const pl = plotById(ds.plot);
+        this.mpClaim(ds.plot, { building: true, name, type: ds.type, city: pl.city, district: pl.district }, () => {
+          const r = leaseAndBuild(ds.plot, ds.type, name, ds.concept || null);
+          if (r.ok) { this.toast('🏗️ Pembangunan dimulai!'); this.sheet(null); this.openModal({ kind: 'prop', pid: r.p.id, tab: r.p.type === 'wahana' ? 'wahana' : 'kamar' }); }
+          res(r); return r;
+        });
+        break;
       }
       case 'addRoom': res(addRoom(p, ds.type)); break;
       case 'renov': res(renovateRoom(p, p.rooms.find(r => r.no === ds.no))); break;
@@ -272,19 +283,47 @@ const UI = {
       case 'loan': { const amt = parseFloat(($('#loan-' + ds.bank) || {}).value) * 1e6; if (!(amt > 0)) { this.toast('Isi nominal'); break; } res(applyLoan(ds.bank, amt)); break; }
       case 'acceptOffer': acceptOffer(ds.id); this.refreshAll(); break;
       case 'declineOffer': declineOffer(ds.id); this.refreshAll(); break;
-      case 'buyT': { const r = buyTarget(ds.t); if (r.ok) { this.openModal({ kind: 'prop', pid: r.p.id, tab: 'ringkasan' }); } res(r); break; }
-      case 'opT': res(proposeOperator(ds.t, +ds.m)); break;
+      case 'buyT': case 'opT': {
+        const T = S.acq.find(x => x.id === ds.t); if (!T) break;
+        this.mpClaim(T.plotId, { nego: true, name: T.name, city: T.city, district: T.district }, () => {
+          if (a === 'opT') { const r = proposeOperator(ds.t, +ds.m); res(r); return r; }
+          const r = buyTarget(ds.t); if (r.ok) this.openModal({ kind: 'prop', pid: r.p.id, tab: 'ringkasan' }); res(r); return r;
+        });
+        break;
+      }
+      case 'openWorld': this.sheet(null); this.openModal({ kind: 'world', tab: ds.tab || 'peringkat' }); break;
+      case 'mpCreate': Game.mpCreate(); break;
+      case 'mpJoin': Game.mpJoin(); break;
+      case 'mpResume': Game.mpResume(); break;
+      case 'mpLogin': Game.mpLoginCode(); break;
+      case 'mpLeave': Game.mpLeave(); break;
+      case 'mpRestart': Game.mpRestart(); break;
+      case 'copy': { const t = ds.text; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => this.toast('📋 Disalin'), () => prompt('Salin:', t)); break; }
       case 'unlock': { const r = unlockCity(ds.c); if (r.ok) { S.city = ds.c; MapView.selected = null; this.closeModal(); } res(r); break; }
       case 'save': saveGame(); break;
       case 'export': exportSave(); break;
       case 'import': { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json'; inp.onchange = () => importSave(inp.files[0], ok => { if (ok) { this.closeModal(); Game.afterLoad(); } }); inp.click(); break; }
-      case 'newgame': if (confirm('Mulai permainan baru? Progres yang belum disimpan akan hilang.')) { this.closeModal(); Game.showStart(); } break;
+      case 'newgame': if (MP.on) { Game.mpLeave(); break; } if (confirm('Mulai permainan baru? Progres yang belum disimpan akan hilang.')) { this.closeModal(); Game.showStart(); } break;
       case 'showReport': { const co = S.reports.find(r => r.month === ds.m); if (co) this.openModal({ kind: 'report', co }); break; }
       case 'start': Game.start(); break;
       case 'continue': Game.continueGame(); break;
       case 'gender': document.querySelectorAll('.gsel').forEach(x => x.classList.toggle('on', x === el)); Game.pickGender = ds.g; break;
       case 'zoom': MapView.zoomBy(ds.z === 'in' ? 1.3 : 1 / 1.3); break;
     }
+  },
+  // multiplayer: klaim kavling ke server sebelum aksi, agar tidak bentrok dengan owner lain
+  async mpClaim(plotId, info, fn) {
+    if (!MP.on) { fn(); return; }
+    if (this._claiming) return;
+    this._claiming = true;
+    try {
+      const r = await MP.claim(plotId, info);
+      if (!r.ok) { this.toast('⛔ Keduluan! Lahan ini sudah diambil ' + esc(r.owner || 'owner lain')); await MP.poll(); this.refreshAll(); return; }
+      const out = fn();
+      if (!out || out.ok === false) MP.release(plotId);
+      else { MP.lastSync = 0; MP.sync(false).catch(() => {}); }
+    } catch (e) { this.toast('⚠️ ' + esc(e.message)); }
+    finally { this._claiming = false; }
   },
   chg(c, ds, el) {
     const p = this.modal && this.modal.pid ? P(this.modal.pid) : null;
@@ -320,7 +359,7 @@ const UI = {
       if (cv && p && cv.dataset.pid === p.id) { const vi = $('#villa-info'); if (vi) vi.innerHTML = villaInfo(p); return; }
     }
     if (fromTick) {
-      if (!['prop', 'company'].includes(m.kind)) return;
+      if (!['prop', 'company', 'world'].includes(m.kind)) return;
       if (body.contains(document.activeElement) && document.activeElement.matches('input,select')) return;
     }
     const st = body.scrollTop;
@@ -339,6 +378,8 @@ const UI = {
     else if (m.kind === 'menu') { title = 'Menu'; html = renderMenu(); }
     else if (m.kind === 'report') { title = '📊 Laporan bulanan — ' + monthLabel(m.co.month); html = renderMonthReport(m.co); }
     else if (m.kind === 'intro') { title = 'Selamat datang di Loonars Tycoon'; html = renderIntro(); }
+    else if (m.kind === 'world') { title = '🌐 Dunia “' + esc(MP.world.name) + '”'; tabs = [['peringkat', '🏆 Peringkat'], ['kabar', '📰 Kabar dunia'], ['info', 'ℹ️ Info & undang']]; html = renderWorld(m.tab); }
+    else if (m.kind === 'gameover' && MP.on) { title = 'Bangkrut'; html = `<p>Kas perusahaan negatif selama 60 hari. Bank menyita aset & investor menarik diri. Lahanmu dilepas dan bisa diambil owner lain.</p><p class="note">Kamu bisa mulai lagi dari nol di dunia yang sama — waktu dunia terus berjalan.</p><div class="btnrow"><button class="btn" data-act="mpRestart">Mulai lagi di dunia ini</button><button class="btn ghost" data-act="mpLeave">Keluar dunia</button></div>`; }
     else if (m.kind === 'gameover') { title = 'Bangkrut'; html = `<p>Kas perusahaan negatif selama 60 hari. Bank menyita aset & investor menarik diri.</p><p class="note">Pelajaran: jaga cadangan kas minimal 3 bulan biaya operasional, jangan ekspansi terlalu cepat, dan hitung risiko jaminan investor.</p><button class="btn" data-act="newgame">Main lagi</button>`; }
     $('#mtitle').innerHTML = title;
     $('#mtabs').innerHTML = tabs.map(([k, l]) => `<button class="tab ${m.tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}">${l}</button>`).join('');
@@ -380,6 +421,8 @@ function propQuick(p) {
 }
 
 function acqCard(T) {
+  const rv = MP.rivalAt(T.plotId);
+  if (rv) return rivalCard(rv);
   const d = districtOf(T.city, T.district);
   const pend = S.proposals.find(x => x.kind === 'operator' && x.tid === T.id && x.status === 'pending');
   return `<div class="box acq"><div class="bt">${esc(T.name)}</div><div class="note">${T.kind} · ${T.rooms} kamar · ${d.name}</div>
@@ -749,6 +792,9 @@ function renderLearn(tab) {
 }
 
 function renderMenu() {
+  if (MP.on) return `<div class="cards2"><div class="card"><div class="ct">🌐 Dunia “${esc(MP.world.name)}”</div><div class="note">Kode ${esc(MP.world.code)} · ${esc(MP.speedLabel())}. Progres tersimpan otomatis di cloud & perangkat ini.</div><div class="btnrow"><button class="btn" data-act="openWorld">Peringkat & kabar</button><button class="btn ghost" data-act="openWorld" data-tab="info">Undang teman</button><button class="btn ghost" data-act="save">Simpan sekarang</button></div></div>
+    <div class="card"><div class="ct">⏱️ Waktu dunia</div><div class="note">Di mode bersama waktu tidak bisa dijeda atau dipercepat: semua owner hidup di kalender yang sama. Saat kamu offline, bisnismu tetap berjalan otomatis dan dikejar ketika kamu kembali.</div></div>
+    <div class="card"><div class="ct">🚪 Keluar</div><div class="note">Kembali ke layar awal. Lanjutkan kapan saja dari tombol “Lanjut di dunia”.</div><button class="btn ghost" data-act="mpLeave">Keluar dunia</button></div></div>`;
   return `<div class="cards2"><div class="card"><div class="ct">💾 Simpan & muat</div><div class="note">Otomatis tersimpan di browser setiap awal bulan.</div><div class="btnrow"><button class="btn" data-act="save">Simpan sekarang</button><button class="btn ghost" data-act="export">Ekspor file</button><button class="btn ghost" data-act="import">Impor file</button></div></div>
     <div class="card"><div class="ct">⚙️ Pengaturan</div><label class="lbl"><input type="checkbox" data-chg="set" data-k="pauseOnDecision" ${S.settings.pauseOnDecision ? 'checked' : ''}> Jeda otomatis saat ada komplain/keputusan</label><label class="lbl"><input type="checkbox" data-chg="set" data-k="pauseOnReport" ${S.settings.pauseOnReport ? 'checked' : ''}> Tampilkan laporan bulanan</label></div>
     <div class="card"><div class="ct">⌨️ Kontrol</div><div class="note">Spasi: jeda/lanjut · 1/2/3: kecepatan · Scroll: zoom peta · Seret: geser peta · Esc: tutup jendela</div></div>
@@ -771,7 +817,8 @@ function renderIntro() {
     <p>Halo <b>${esc(S.player.name)}</b>! Kamu adalah pendiri <b>Loonars</b>. Dengan modal <b>${fmtS(S.cash)}</b> kamu memulai dari <b>Yogyakarta</b>: menyewa lahan dan membangun villa butik maksimal 10 kamar.</p>
     <p>Kelola operasional seperti di Loonars sungguhan: <b>resepsionis</b> (check-in/out), <b>housekeeping</b> (VD → VC), harga & <b>OTA</b> (Traveloka, tiket.com, Agoda, Booking.com, Airbnb), staf & gaji, sampai <b>bagi hasil 70/30</b> dengan investor unit.</p>
     <p>Tamu akan memuji, komplain, menulis ulasan, dan yang puas bisa <b>booking lagi</b>. Kembangkan Loonars: villa kedua, kelola properti orang lain sebagai <b>operator</b>, ajukan <b>investasi</b> ke investor & bank, ekspansi ke Bali dan kota lain, bangun <b>resort</b> dan <b>wahana bermain</b>, sampai IPO!</p>
-    <p class="note">Mulai: klik kavling bertanda <b>SEWA</b> di peta (misalnya di Mlati, lokasi asli Loonars Private Living). Permainan dimulai dalam keadaan dijeda — tekan ▶ atau Spasi untuk menjalankan waktu.</p>
+    ${MP.on ? `<p class="note">🌐 <b>Mode bersama</b> di dunia “${esc(MP.world.name)}” (kode <b>${esc(MP.world.code)}</b>). Owner lain bersaing di kota yang sama: lahan yang sudah diambil orang lain bertanda bendera warna mereka, dan villa yang berdekatan berebut tamu — harga & rating menentukan siapa yang dapat lebih banyak. Waktu berjalan sendiri (${esc(MP.speedLabel())}).</p>` : ''}
+    <p class="note">Mulai: klik kavling bertanda <b>SEWA</b> di peta (misalnya di Mlati, lokasi asli Loonars Private Living). ${MP.on ? 'Ambil lahan terbaik sebelum keduluan!' : 'Permainan dimulai dalam keadaan dijeda — tekan ▶ atau Spasi untuk menjalankan waktu.'}</p>
     <button class="btn" data-act="close">Ayo mulai!</button></div></div>`;
 }
 
@@ -795,4 +842,57 @@ function mentorTip() {
   if (Object.keys(S.unlocked).length < 2) return { title: 'Saatnya keluar Jogja', text: 'Dengan 2+ properti kamu bisa ekspansi ke Bandung atau Malang (menu <b>Kota</b>). Bali butuh 3 properti.' };
   const next = MILESTONES.find(m => !S.milestones[m.id]);
   return { title: next ? '🎯 Target berikutnya: ' + next.t : 'Loonars Group', text: next ? next.d + ' Lihat menu <b>Belajar</b> untuk strategi.' : 'Kamu sudah IPO! Terus kembangkan Loonars.' };
+}
+
+// =====================================================================
+// Multiplayer: kartu properti owner lain & jendela dunia
+// =====================================================================
+function rivalCard(rv) {
+  const i = rv.info, pl = rv.player, act = pl.updated_at ? agoText(pl.updated_at) : '';
+  let h = `<div class="box rival" style="border-color:${pl.color}"><div class="bt"><span class="mpdot" style="background:${pl.color}"></span>${esc(i.name || 'Properti')}</div>
+    <div class="note">Milik <b>${esc(pl.name)}</b>${pl.bankrupt ? ' (bangkrut)' : ''}${act ? ' · aktif ' + act : ''}</div>`;
+  if (i.nego) h += '<div class="note">🤝 Sedang dinegosiasikan oleh owner ini. Tunggu sampai lepas, atau cari peluang lain.</div>';
+  else if (i.building) h += '<div class="note">🏗️ Sedang dibangun.</div>';
+  else {
+    if (i.type !== 'wahana') h += `<div class="row"><span>Kamar siap jual</span><b>${i.rooms}</b></div><div class="row"><span>Harga Standard</span><b>${fmtS(i.price)}/malam</b></div><div class="row"><span>Okupansi</span><b>${pct(i.occ || 0)}</b></div>`;
+    h += `<div class="row"><span>Rating</span><b>⭐ ${(i.rating || 0).toFixed(2)}</b></div>`;
+    if (i.concept === 'private') h += '<div class="note">🏊 Konsep Private Living (kolam pribadi tiap kamar)</div>';
+    h += '<div class="note">⚔️ Pesaing di distrik ini berebut tamu denganmu. Harga lebih bersaing & rating lebih tinggi = porsi tamu lebih besar.</div>';
+  }
+  return h + `<button class="btn full ghost" data-act="openWorld">🏆 Lihat peringkat dunia</button></div>`;
+}
+function agoText(ts) {
+  const s = Math.max(0, (Date.now() + MP.offset - Date.parse(ts)) / 1000);
+  if (s < 90) return 'baru saja';
+  if (s < 3600) return Math.round(s / 60) + ' mnt lalu';
+  if (s < 86400) return Math.round(s / 3600) + ' jam lalu';
+  return Math.round(s / 86400) + ' hari lalu';
+}
+function renderWorld(tab) {
+  const W = MP.world;
+  if (tab === 'kabar') {
+    if (!MP.feed.length) return '<div class="empty">Belum ada kabar.</div>';
+    return '<div class="feed">' + MP.feed.map(f => { const pl = MP.players.get(f.player_id); return `<div class="frow"><span class="mpdot" style="background:${pl ? pl.color : '#bbb'}"></span><div>${esc(f.text)}<small>${agoText(f.created_at)}</small></div></div>`; }).join('') + '</div>';
+  }
+  if (tab === 'info') {
+    const link = location.origin + location.pathname + '?w=' + W.code;
+    return `<div class="cards2"><div class="card"><div class="ct">📨 Undang owner lain</div><div class="note">Bagikan kode atau link ini. Setiap orang main di perangkatnya sendiri sebagai owner Loonars masing-masing, di kota yang sama.</div>
+      <div class="bigcode">${esc(W.code)}</div><div class="btnrow"><button class="btn" data-act="copy" data-text="${esc(W.code)}">Salin kode</button><button class="btn ghost" data-act="copy" data-text="${esc(link)}">Salin link</button></div></div>
+      <div class="card"><div class="ct">⏱️ Waktu dunia</div><div class="row"><span>Kecepatan</span><b>${esc(MP.speedLabel())}</b></div><div class="row"><span>Hari dunia</span><b>${MP.dayNow()} · ${fmtDate(MP.dayNow())}</b></div><div class="row"><span>Owner</span><b>${MP.players.size}/30</b></div><div class="note">Waktu berjalan terus untuk semua owner. Saat offline, bisnismu berjalan otomatis.</div></div>
+      <div class="card"><div class="ct">🔑 Kode pemain (rahasia)</div><div class="note">Pakai untuk melanjutkan karaktermu di HP/laptop lain: layar awal → Main bersama → “Pakai kode pemain”. Jangan dibagikan — siapa pun yang punya kode ini bisa memainkan Loonars-mu.</div><button class="btn ghost" data-act="copy" data-text="${esc(MP.playerCode())}">Salin kode pemain</button></div>
+      <div class="card"><div class="ct">🚪 Keluar</div><button class="btn ghost" data-act="mpLeave">Keluar dunia</button></div></div>`;
+  }
+  const me = MP.stats();
+  const rows = [...MP.players.values()].map(p => p.id === MP.me ? { ...p, ...me, name: S.player.name } : p).sort((a, b) => b.valuation - a.valuation);
+  let h = '<div class="note">Peringkat berdasarkan valuasi perusahaan. Diperbarui tiap beberapa detik.</div><div class="tblwrap"><table class="tbl rank"><tr><th>#</th><th>Owner</th><th>Valuasi</th><th>Kas</th><th>Laba bln lalu</th><th>Properti</th><th>Kamar</th><th>Rating</th><th>Aktif</th></tr>';
+  rows.forEach((p, i) => {
+    const mine = p.id === MP.me;
+    h += `<tr class="${mine ? 'me' : ''}"><td><b>${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</b></td><td><span class="mpdot" style="background:${p.color}"></span>${p.gender === 'F' ? '👩‍💼' : '👨‍💼'} <b>${esc(p.name)}</b>${mine ? ' (kamu)' : ''}${p.bankrupt ? ' 💥' : ''}</td><td><b>${fmtS(p.valuation)}</b></td><td>${fmtS(p.cash)}</td><td class="${p.profit < 0 ? 'neg' : ''}">${fmtS(p.profit)}</td><td>${p.props}</td><td>${p.rooms}</td><td>${p.rating ? '⭐ ' + (+p.rating).toFixed(2) : '-'}</td><td>${mine ? 'kamu' : agoText(p.updated_at)}</td></tr>`;
+  });
+  h += '</table></div>';
+  // pesaing di distrik yang sama
+  const mine = S.props.filter(p => p.type !== 'wahana' && isOperating(p));
+  const comp = mine.map(p => ({ p, n: MP.rivalsIn(p.city, p.district).length, f: MP.compFactor(p) })).filter(x => x.n);
+  if (comp.length) h += '<div class="sec-t">⚔️ Persaingan di distrikmu</div>' + comp.map(x => `<div class="row"><span>${esc(x.p.name)} — ${x.n} pesaing</span><b>porsi permintaan ${pct(x.f)}</b></div>`).join('') + '<div class="note">Turunkan harga atau naikkan rating untuk merebut lebih banyak tamu dari pesaing.</div>';
+  return h;
 }

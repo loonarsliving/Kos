@@ -22,6 +22,7 @@
       <button data-act="speed" data-v="2" title="Cepat (2)">▶▶</button>
       <button data-act="speed" data-v="3" title="Sangat cepat (3)">▶▶▶</button>
     </div>
+    <button class="pill world" id="t-world" data-act="openWorld" title="Dunia bersama: peringkat & kabar"></button>
     <div class="pill cash"><i>💰</i><div><label>Kas</label><b id="t-cash">—</b></div></div>
     <div class="pill brand"><i>⭐</i><div><label>Brand</label><b id="t-brand">—</b></div></div>
     <div class="pill val"><i>📈</i><div><label>Valuasi</label><b id="t-val">—</b></div></div>
@@ -56,6 +57,8 @@
       <button data-act="openFunding"><span>💼</span>Pendanaan <i class="badge" id="b-offer"></i></button>
       <button data-act="openAcq"><span>🏷️</span>Akuisisi</button>
       <button data-act="openCities"><span>🗺️</span>Ekspansi kota</button>
+      <button data-act="openWorld" class="mponly"><span>🏆</span>Peringkat dunia</button>
+      <button data-act="openWorld" data-tab="kabar" class="mponly"><span>🌐</span>Kabar dunia</button>
     </div>
   </div>
   <nav id="bnav">
@@ -94,6 +97,18 @@
       <button class="btn big" data-act="start">Mulai baru</button>
       <button class="btn big ghost" id="btn-continue" data-act="continue">Lanjutkan</button>
     </div>
+    <details id="mpbox" class="mpbox">
+      <summary>🌐 Main bersama <small>satu kota, banyak owner — tiap perangkat jadi owner Loonars</small></summary>
+      <div id="mp-resume"></div>
+      <div class="note">Pakai nama & karakter di atas. Modal awal sama untuk semua (Rp 1,5 M). Waktu berjalan sendiri dan tidak bisa dijeda.</div>
+      <label class="slabel" for="mp-code">Gabung dengan kode dunia</label>
+      <div class="mprow"><input id="mp-code" placeholder="mis. K7QX2M" maxlength="6" autocapitalize="characters" autocomplete="off"><button class="btn" data-act="mpJoin">Gabung</button></div>
+      <label class="slabel" for="mp-wname">Atau buat dunia baru</label>
+      <input id="mp-wname" placeholder="Nama dunia, mis. Kelas Hospitality A" maxlength="40">
+      <select id="mp-speed"></select>
+      <button class="btn full" data-act="mpCreate">Buat dunia & undang teman</button>
+      <button class="lnk" data-act="mpLogin">🔑 Pakai kode pemain dari perangkat lain</button>
+    </details>
     <div class="sfoot">Model bisnis mengikuti Loonars Private Living: bagi hasil 70/30, COGS Rp 65 rb/malam, jaminan investor, operasional resepsionis & housekeeping.</div>
   </div>
 </div>
@@ -104,6 +119,7 @@
 <script src="js/sim.js"></script>
 <script src="js/map.js"></script>
 <script src="js/scene.js"></script>
+<script src="js/mp.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
 </body>
