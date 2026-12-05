@@ -223,13 +223,13 @@ function makeGarden(p) {
     for (let xx = x0; xx < x0 + 3; xx++) for (let yy = y0; yy < y0 + 3; yy++) S_(xx, yy);
     if (r.pool || p.concept === 'private') { S_(x0, y0 + 3); S_(x0 + 1, y0 + 3); }
     slots.push({ r, x0, y0 });
-    furn.push({ y: (y0 + 3) * TILE - 1, draw: (g, t) => drawCottage(g, x0 * TILE, y0 * TILE, r, p, t) });
+    furn.push({ y: (y0 + 3) * TILE - 1, lamp: [x0 * TILE + TILE * 1.5, y0 * TILE + TILE * 2, 34], draw: (g, t) => drawCottage(g, x0 * TILE, y0 * TILE, r, p, t) });
     objs.push({ x: (x0 + 2) * TILE + 8, y: (y0 + 3) * TILE + 3, r: 16, icon: '🚪', label: 'Kamar ' + r.no, talk: () => Walk.talkRoom(p, r) });
   });
   // pepohonan & lampu
   const trees = [[21 * TILE - 6, 4 * TILE], [21 * TILE - 6, 11 * TILE], [TILE + 4, 13 * TILE + 8], [20 * TILE, 14 * TILE]];
   for (const [tx, ty] of trees) { S_(Math.floor(tx / TILE), Math.floor((ty - 2) / TILE)); furn.push({ y: ty, draw: g => pixTree(g, tx, ty, 1.4) }); }
-  for (const lx of [8 * TILE + 8, 14 * TILE + 8]) furn.push({ y: 14 * TILE + 6, draw: (g, t) => wLamp(g, lx, 14 * TILE + 6, t) });
+  for (const lx of [8 * TILE + 8, 14 * TILE + 8]) furn.push({ y: 14 * TILE + 6, lamp: [lx, 14 * TILE - 18], draw: (g, t) => wLamp(g, lx, 14 * TILE + 6, t) });
   objs.push({ x: 11 * TILE, y: (h - 1) * TILE + 6, r: 20, icon: '🏠', label: 'Ke lobby', door: 'lobby', entry: 'fromGarden' });
   return {
     id: 'garden', name: 'Halaman ' + p.name, w, h, solid, furn, objs, slots, n,
@@ -494,6 +494,17 @@ const Walk = {
     if (m.movers) for (const v of m.movers) items.push({ y: v.y, draw: (gg, tt) => v.draw(gg, tt) });
     items.sort((a, b) => a.y - b.y);
     for (const it of items) it.draw(g, t);
+    // suasana waktu di luar ruangan (lobi tetap terang)
+    if (m.id !== 'lobby') {
+      const ML = Mood.light(Mood.hour(t));
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      Mood.apply(g, 0, 0, this.cv.width, this.cv.height, ML, 0.85);
+      g.setTransform(k, 0, 0, k, -cx * k, -cy * k);
+      if (ML.night > 0.05) {
+        for (const f of m.furn) if (f.lamp) Mood.glow(g, f.lamp[0], f.lamp[1], f.lamp[2] || 30, ML);
+        Mood.glow(g, pl.x, pl.y - 10, 40, ML, '255,235,190');
+      }
+    }
     // overlay tajam (gelembung & label) di koordinat layar
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     const sx = x => (x - cx) * k / this.dpr, sy = y => (y - cy) * k / this.dpr;

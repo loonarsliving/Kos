@@ -145,15 +145,26 @@ const MapView = {
     g.imageSmoothingEnabled = true;
     g.drawImage(this.getTerrain(S.city), 0, 0);
     const m = genCityMap(S.city);
+    const L = Mood.light(Mood.hour(now)); this.mood = L;
+    MapLife.prepare(S.city, m);
+    MapLife.draw(g, now, L);
     this.drawCars(g, m);
     this.drawPeds(g, m, now);
     // asap gunung
     for (const lm of CITIES[S.city].landmarks) if (lm.kind === 'volcano') drawSmoke(g, lm, now);
     // kavling
+    MapLife.shadows(g, m.plots, L);
     for (const pl of m.plots) drawPlot(g, pl, now, pl.id === this.hover, pl.id === this.selected);
+    MapLife.smoke(g, m.plots, now, L);
+    this.drawClouds(g, now);
+    // suasana waktu: tint seluruh layar, lalu lampu malam di atasnya
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    Mood.apply(g, 0, 0, this.canvas.width, this.canvas.height, L);
+    Mood.sky(g, this.canvas.width, this.canvas.height, L);
+    g.setTransform(s * this.dpr, 0, 0, s * this.dpr, ox * this.dpr, oy * this.dpr);
+    MapLife.lights(g, m.plots, L);
     // label distrik
     for (const d of CITIES[S.city].districts) drawDistrictLabel(g, d, s);
-    this.drawClouds(g, now);
     // teks melayang
     const keep = [];
     for (const f of this.floats) {

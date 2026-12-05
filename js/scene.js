@@ -299,6 +299,14 @@ const Scene = {
       const fy = f.y + Math.sin(t / 300 + f.v) * 4, wing = Math.floor(t / 120) % 2;
       px(w, f.x, fy, 1, 2, PO); px(w, f.x - 1, fy - wing, 1, 2, f.c); px(w, f.x + 1, fy - wing, 1, 2, f.c);
     }
+    // suasana waktu (sore keemasan, malam dengan lampu kamar & lobi)
+    const ML = Mood.light(Mood.hour(now));
+    Mood.apply(w, 0, 0, L.ww, L.WH, ML, 0.9);
+    if (ML.night > 0.05) {
+      for (let i = 0; i < Math.min(slots, p.rooms.length); i++) { const u = this.unit(i); Mood.glow(w, u.hx + 18, u.hy + 18, 24, ML); }
+      Mood.glow(w, ld.x, ld.y - 6, 34, ML);
+      Mood.glow(w, L.LX + 12, L.yardPathY - 10, 18, ML, '255,225,160');
+    }
 
     // ---- perbesar ke kanvas utama ----
     const g = this.g, k = L.k;

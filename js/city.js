@@ -379,7 +379,7 @@ function makeStreet(did, entry) {
   });
   // dekorasi sisi selatan
   if (th.south === 'pine') for (let x = 2; x < w - 1; x += 3) furn.push({ y: 13 * TILE + 8, draw: g => wPine(g, x * TILE + 8, 13 * TILE + 8) });
-  for (let x = 3; x < w - 2; x += 8) { S_(x, 11); furn.push({ y: 11 * TILE + 14, draw: (g, t) => wLamp(g, x * TILE + 8, 11 * TILE + 14, t) }); }
+  for (let x = 3; x < w - 2; x += 8) { S_(x, 11); furn.push({ y: 11 * TILE + 14, lamp: [x * TILE + 8, 11 * TILE - 10], draw: (g, t) => wLamp(g, x * TILE + 8, 11 * TILE + 14, t) }); }
   S_(26, 11); furn.push({ y: 11 * TILE + 14, draw: g => wSignPost(g, 26 * TILE + 8, 11 * TILE + 14, d.name) });
   // halte
   S_(5, 10); S_(6, 10); furn.push({ y: 10 * TILE + 15, draw: g => drawHalte(g, 5 * TILE, 10 * TILE + 15) });

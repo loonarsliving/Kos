@@ -31,6 +31,7 @@ Mekanik permainan mengikuti model bisnis Loonars Private Living (repo `villa`):
 
   Kota yang belum dibuka tetap bisa dikunjungi lewat menu **Kota** (🧭 Survei lapangan) untuk riset sebelum ekspansi. Masuk juga lewat halte, papan arah di jalan distrik, tombol di panel distrik/kota, atau ketuk landmark di peta. Tiap tempat punya papan info (jumlah pengunjung, usaha yang cocok), papan peluang usaha dengan studi kasar, dan papan "lahan disewakan". Pejalan kaki bisa ditanya "kalau dibangun usaha X di sini, laku?" — jawabannya mengikuti kecocokan lokasi dan diringkas di 📓 Catatan survei. Tempat dibangun dari 5 template pemandangan (gunung/kawah, pantai, perbukitan, alun-alun, candi/pura) di `js/spots.js`, sehingga tempat baru cukup ditambah sebagai data.
 - **HP.** Di layar ≤ 820px peta tampil penuh, dengan menu bawah (Peta, Properti, Bisnis, Kabar, Belajar, Menu). Panel lain muncul sebagai lembar dari bawah. Peta bisa dicubit untuk zoom, dan modal tampil layar penuh.
+- **Suasana waktu**: peta kota, villa, dan mode jalan-jalan berganti pagi → siang → sore keemasan → malam (lampu jalan, jendela kamar, dan lobi menyala). Ada kilau air sungai & laut, pantulan matahari sore, kapal, burung, asap dapur di usaha yang beroperasi, dan bayangan bangunan yang mengikuti matahari. Di solo, siklusnya santai (±6 menit nyata) agar tidak berkedip saat simulasi dipercepat; di multiplayer ikut jam dunia bila 1 hari ≥ 1 menit. Bisa dikunci di ⚙️ Pengaturan → Suasana waktu.
 
 ## Main bersama (multiplayer)
 
@@ -77,6 +78,7 @@ Setelah itu buka http://localhost:8000. Untuk Vercel, `vercel.json` sudah menunj
 | `js/scene.js` | Scene villa animasi (karakter chibi, interaksi ketuk) |
 | `js/walk.js` | Mode jalan-jalan: karakter owner, lobby & halaman villa, dialog staf/tamu |
 | `js/city.js` | Jalan-jalan di kota: Tugu & Malioboro, jalan distrik, pejalan kaki & survei pasar |
+| `js/mood.js` | Suasana waktu: pencahayaan, lampu malam, air, kapal, burung, asap |
 | `js/spots.js` | Tempat wisata yang bisa dikunjungi & pertanyaan potensi usaha |
 | `js/ui.js` | Panel, modal manajemen, keputusan, mentor |
 | `js/mp.js` | Multiplayer: koneksi Supabase, jam dunia, klaim lahan, sinkron, faktor persaingan |
