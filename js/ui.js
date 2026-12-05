@@ -771,13 +771,13 @@ function renderIntro() {
     <p>Halo <b>${esc(S.player.name)}</b>! Kamu adalah pendiri <b>Loonars</b>. Dengan modal <b>${fmtS(S.cash)}</b> kamu memulai dari <b>Yogyakarta</b>: menyewa lahan dan membangun villa butik maksimal 10 kamar.</p>
     <p>Kelola operasional seperti di Loonars sungguhan: <b>resepsionis</b> (check-in/out), <b>housekeeping</b> (VD → VC), harga & <b>OTA</b> (Traveloka, tiket.com, Agoda, Booking.com, Airbnb), staf & gaji, sampai <b>bagi hasil 70/30</b> dengan investor unit.</p>
     <p>Tamu akan memuji, komplain, menulis ulasan, dan yang puas bisa <b>booking lagi</b>. Kembangkan Loonars: villa kedua, kelola properti orang lain sebagai <b>operator</b>, ajukan <b>investasi</b> ke investor & bank, ekspansi ke Bali dan kota lain, bangun <b>resort</b> dan <b>wahana bermain</b>, sampai IPO!</p>
-    <p class="note">Mulai: klik kavling bertanda <b>SEWA</b> di peta (misalnya di Kaliurang). Permainan dimulai dalam keadaan dijeda — tekan ▶ atau Spasi untuk menjalankan waktu.</p>
+    <p class="note">Mulai: klik kavling bertanda <b>SEWA</b> di peta (misalnya di Mlati, lokasi asli Loonars Private Living). Permainan dimulai dalam keadaan dijeda — tekan ▶ atau Spasi untuk menjalankan waktu.</p>
     <button class="btn" data-act="close">Ayo mulai!</button></div></div>`;
 }
 
 // ---------------- mentor dinamis ----------------
 function mentorTip() {
-  if (!S.props.length) return { title: 'Langkah 1 — Pilih lahan', text: 'Ketuk kavling bertanda <b>SEWA</b> di peta Jogja untuk membangun villa pertama: <b>Loonars Private Living</b>, villa dengan private pool di tiap kamar. Kaliurang sejuk & ramai keluarga saat weekend; Prawirotaman banyak turis asing; Kulon Progo lahannya murah.' };
+  if (!S.props.length) return { title: 'Langkah 1 — Pilih lahan', text: 'Ketuk kavling bertanda <b>SEWA</b> di peta Jogja untuk membangun villa pertama: <b>Loonars Private Living</b>, villa dengan private pool di tiap kamar. <b>Mlati</b> (Sleman) adalah lokasi asli Loonars Private Living: tenang, dekat Jl. Magelang. Kaliurang sejuk & ramai keluarga saat weekend; Prawirotaman banyak turis asing; Kulon Progo lahannya murah.' };
   const p = S.props.find(x => x.type !== 'wahana') || S.props[0];
   const otas = OTA_KEYS.filter(k => p.channels[k]).length;
   if (S.decisions.length) return { title: 'Ada tamu yang menunggu keputusanmu', text: 'Tangani komplain di pojok kanan atas. Respons cepat & tepat menjaga rating. Rekrut <b>Manager Properti</b> agar komplain ditangani otomatis.' };

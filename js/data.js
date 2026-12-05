@@ -126,6 +126,7 @@ const CITIES = {
       { id: 'prawirotaman',name: 'Prawirotaman',       area: 'Kota',        rect: [22, 13, 6, 4], refADR: 420000, baseOcc: 0.62, leaseS: 110e6, leaseL: 0,     foreign: 0.45, weekend: 1.1,  tags: 'kampung turis asing, cafe', plotsS: 3, plotsL: 0 },
       { id: 'kulonprogo',  name: 'Kulon Progo',        area: 'Kulon Progo', rect: [2, 9, 9, 8],   refADR: 400000, baseOcc: 0.40, leaseS: 35e6,  leaseL: 120e6, foreign: 0.15, weekend: 1.3,  tags: 'dekat bandara YIA, Kalibiru, harga tanah murah', plotsS: 4, plotsL: 2 },
       { id: 'parangtritis',name: 'Parangtritis',       area: 'Bantul',      rect: [20, 19, 13, 4], refADR: 380000, baseOcc: 0.44, leaseS: 45e6,  leaseL: 150e6, foreign: 0.18, weekend: 1.6,  tags: 'pantai, sunset, gumuk pasir', plotsS: 4, plotsL: 2 },
+      { id: 'mlati',       name: 'Mlati',              area: 'Sleman',      rect: [2, 3, 6, 5],   refADR: 420000, baseOcc: 0.50, leaseS: 50e6,  leaseL: 0,     foreign: 0.15, weekend: 1.35, tags: 'Sleman barat, dekat Jl. Magelang & Tugu, sawah tenang; lokasi asli Loonars Private Living', plotsS: 4, plotsL: 0 },
     ],
   },
   bandung: {
