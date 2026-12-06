@@ -86,3 +86,19 @@ Setelah itu buka http://localhost:8000. Untuk Vercel, `vercel.json` sudah menunj
 | `js/ui.js` | Panel, modal manajemen, keputusan, mentor |
 | `js/mp.js` | Multiplayer: koneksi Supabase, jam dunia, klaim lahan, sinkron, faktor persaingan |
 | `js/main.js` | Loop permainan & kecepatan waktu |
+
+## Satu Dunia Loonars
+Semua pemain otomatis masuk ke satu dunia bersama (5 menit nyata = 1 hari game). Progres lama di perangkat ikut dibawa; usaha yang lahannya sudah dipakai owner lain dipindah ke lahan kosong terdekat. Tiap distrik kini punya ±4× lebih banyak kavling.
+
+## Korporasi seperti aslinya
+- **Perizinan** (tab 📋 Izin tiap properti): NIB/OSS, PBG, SLF, Sertifikat Usaha Pariwisata, SLHS (usaha makanan), UKL-UPL (usaha besar). Tanpa izin: pembangunan dihentikan, usaha ditegur lalu disegel 14 hari + denda. Bisa diurus lewat konsultan (lebih mahal, 2× lebih cepat).
+- **Pajak** (Perusahaan → 🧾 Pajak & audit): PB1 10% tiap bulan, PPh badan (UMKM 0,5% final selama 4 tahun pertama bila omzet ≤ Rp 4,8 M, lalu 22% dengan angsuran PPh 25 & SPT tahunan April), tunggakan berdenda, skor kepatuhan, pemeriksaan pajak.
+- **Audit KAP**: opini WTP/WDP/TMP per tahun buku; butuh CFO, pajak patuh, kredit lancar & izin lengkap.
+- **Bank**: skor kredit SLIK, kolektabilitas Lancar → Macet (agunan disita), nilai agunan, covenant DSCR ≥ 1,25, pelunasan dipercepat (refinancing).
+- **📈 Bursa & IPO**: syarat Papan Akselerasi / Pengembangan / Utama, penjamin emisi, due diligence, RUPS Tbk, review OJK, bookbuilding (bisa gagal bila valuasi terlalu tinggi atau IHSG lesu), penawaran umum, pencatatan. Setelah listing: harga saham harian (IHSG bersama, laporan kuartalan, ARA/ARB), dividen, buyback, rights issue, tata kelola.
+
+## Persaingan antar pemain (🌐 → ⚔️ Persaingan)
+- **Lelang lahan premium**: lahan terbaik dilelang ke semua owner; pemenang membayar premi sekali dan usahanya mendapat +12% tamu.
+- **Akuisisi**: klik usaha owner lain di peta → tawar beli. Bila diterima, usaha beserta staf & kamarnya pindah.
+- **Bajak staf**: kirim headhunter; peluang tergantung gaji & moral staf sasaran.
+- **Perang harga**: notifikasi saat pesaing membanting harga & opsi ikut harga pesaing.

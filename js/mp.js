@@ -164,6 +164,7 @@ const MP = {
     this.on = false; clearInterval(this.timer); this.timer = null;
     document.body.classList.remove('mp');
     this.plots.clear(); this.players.clear(); this.rivals = {}; this.feed = [];
+    if (typeof Rival !== 'undefined') { Rival.auctions = []; Rival.actions = []; Rival.busy.clear(); }
   },
   forget() { localStorage.removeItem(MP_SESSION_KEY); },
   saveLocal() { try { localStorage.setItem(this.localKey(), JSON.stringify(S)); } catch (e) {} },
@@ -180,6 +181,7 @@ const MP = {
       this.plots = new Map(plots.map(p => [p.plot_id, p]));
       this.feed = feed;
       this.buildRivals();
+      if (typeof Rival !== 'undefined') Rival.update(st);
       // kabar dari owner lain → toast & log
       const fresh = feed.filter(f => f.id > this.lastFeedId).reverse();
       if (this.feedPrimed) {
@@ -240,7 +242,7 @@ const MP = {
       price: p.prices && p.prices.standard ? Math.round(p.prices.standard) : 0,
       pi: isAttr(p) ? 1 : +(p.prices.standard / Math.max(1, fairPrice(p, 'standard'))).toFixed(3),
       rating: +propRating(p).toFixed(2), occ: +occ.toFixed(3),
-      ticket: p.wahana ? p.wahana.ticket : undefined,
+      ticket: p.wahana ? p.wahana.ticket : undefined, premium: p.premium || undefined,
     };
   },
   heldPlots() {
@@ -249,6 +251,7 @@ const MP = {
     for (const id in S.plots) {
       const st = S.plots[id];
       if (['leased', 'owned', 'operated'].includes(st.status)) { const p = P(st.propId); held.set(id, p ? this.plotInfo(p) : {}); }
+      else if (st.status === 'reserved') { const pl = plotById(id); held.set(id, { reserved: true, name: 'Lahan premium', city: pl && pl.city, district: pl && pl.district }); }
     }
     for (const T of S.acq) if (T.status === 'nego' && T.plotId && !held.has(T.plotId)) held.set(T.plotId, { nego: true, name: T.name, city: T.city, district: T.district });
     return held;

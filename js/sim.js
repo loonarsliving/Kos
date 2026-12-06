@@ -155,7 +155,7 @@ function wahanaBoost(p) {
   return 1 + Math.min(0.15, n * 0.07);
 }
 function baseDemandFactor(p) {
-  return reachInfo(p).factor * ratingF(p) * (0.9 + S.brand / 500) * wahanaBoost(p) * (0.75 + 0.25 * avgCond(p)) * (typeof MP !== 'undefined' && MP.on ? MP.compFactor(p) : 1);
+  return reachInfo(p).factor * ratingF(p) * (0.9 + S.brand / 500) * wahanaBoost(p) * (p.premium ? PREMIUM_BOOST : 1) * (0.75 + 0.25 * avgCond(p)) * (typeof MP !== 'undefined' && MP.on ? MP.compFactor(p) : 1);
 }
 
 // ---------------------------------------------------------------------
@@ -1082,8 +1082,10 @@ function leaseAndBuild(plotId, type, name, concept) {
   const total = lease + T.core;
   if (!canAfford(total)) return { ok: false, msg: `Kas tidak cukup. Butuh ${fmtS(total)}.` };
   addCash(-total);
+  const prem = !!(S.plots[plotId] && S.plots[plotId].premium);
   const p = createProperty({ type, city: pl.city, district: pl.district, plotId, name, capex: T.core, concept: type === 'villa' ? (concept || 'excellent') : null });
-  S.plots[plotId] = { status: 'leased', leaseYearly: lease, leaseUntil: S.day + 365, propId: p.id };
+  S.plots[plotId] = { status: 'leased', leaseYearly: lease, leaseUntil: S.day + 365, propId: p.id, premium: prem || undefined };
+  if (prem) p.premium = true;
   initPermits(p, 'new');
   mpPost(`${S.player.name} menyewa lahan di ${d.name} & membangun ${T.name} “${name}”.`);
   addLog(`📝 Sewa lahan ${d.name} ${fmtS(lease)}/tahun & mulai bangun ${T.name} “${name}” (${fmtS(T.core)}, ${T.coreDays} hari).`, 'gold', p.id);

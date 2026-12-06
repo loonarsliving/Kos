@@ -395,8 +395,9 @@ function drawPlot(g, pl, now, hover, sel) {
   const p = st.propId ? P(st.propId) : null;
   const rv = !p && typeof MP !== 'undefined' ? MP.rivalAt(pl.id) : null;
   if (rv) drawRival(g, X, Y, W, rv, now, st);
-  else if (st.status === 'available') {
-    g.fillStyle = '#E8CF98'; rr(g, X + 2, Y + 2, W - 4, W - 4, 6); g.fill();
+  else if (st.status === 'available' || st.status === 'reserved') {
+    const auc = st.status === 'available' && typeof Rival !== 'undefined' && MP.on && Rival.openAt(pl.id);
+    g.fillStyle = st.status === 'reserved' ? '#F5D77A' : auc ? '#F3C86B' : '#E8CF98'; rr(g, X + 2, Y + 2, W - 4, W - 4, 6); g.fill();
     g.fillStyle = 'rgba(120,80,30,.08)';
     for (let i = 6; i < W - 4; i += 8) g.fillRect(X + 4, Y + i, W - 8, 2);
     const pulse = 0.55 + Math.sin(now / 500 + pl.x) * 0.45;
@@ -405,7 +406,7 @@ function drawPlot(g, pl, now, hover, sel) {
     g.fillStyle = '#6E4B2A'; g.fillRect(X + W / 2 - 1, Y + W / 2 - 2, 2, 12);
     g.fillStyle = '#FDFEFE'; g.fillRect(X + W / 2 - 11, Y + W / 2 - 12, 22, 11);
     g.fillStyle = '#C0392B'; g.fillRect(X + W / 2 - 11, Y + W / 2 - 12, 22, 3);
-    g.fillStyle = '#C0392B'; g.font = 'bold 5px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText('SEWA', X + W / 2, Y + W / 2 - 3);
+    g.fillStyle = '#C0392B'; g.font = 'bold 5px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText(st.status === 'reserved' ? 'MILIKMU' : auc ? 'LELANG' : 'SEWA', X + W / 2, Y + W / 2 - 3);
     if (pl.size === 'L') { g.fillStyle = '#4A3426'; g.font = '900 7px Nunito'; g.fillText('LAHAN BESAR', X + W / 2, Y + W - 8); }
   } else if (st.status === 'thirdparty') {
     const T = S.acq.find(a => a.plotId === pl.id);
@@ -634,6 +635,13 @@ function drawGlamping(g, X, Y, W, p, now) {
 // properti milik owner lain (multiplayer)
 function drawRival(g, X, Y, W, rv, now, st) {
   const i = rv.info, col = rv.player.color || '#999';
+  if (i.reserved) {
+    g.fillStyle = '#F5D77A'; rr(g, X + 2, Y + 2, W - 4, W - 4, 6); g.fill();
+    g.strokeStyle = col; g.lineWidth = 2.5; rr(g, X + 2, Y + 2, W - 4, W - 4, 6); g.stroke();
+    g.fillStyle = col; g.beginPath(); g.arc(X + W / 2, Y + W / 2, 5, 0, 7); g.fill();
+    g.fillStyle = '#FFF'; g.font = '900 7px Nunito'; g.textAlign = 'center'; g.fillText('★', X + W / 2, Y + W / 2 + 2.5);
+    return;
+  }
   if (i.nego) {
     drawHotel(g, X, Y, W, null, false);
     g.fillStyle = col; g.beginPath(); g.arc(X + W - 6, Y + 6, 6, 0, 7); g.fill();
