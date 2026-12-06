@@ -420,9 +420,9 @@ const INVESTORS = [
     req: { months: 24, occ: 0.6, rating: 4.4, props: 8, cities: 3, profit: 1.2e9 } },
 ];
 const BANKS = [
-  { id: 'kur', name: 'KUR — Bank Mitra UMKM', rate: 0.06, years: 3, max: 500e6, desc: 'Kredit Usaha Rakyat, bunga 6%/tahun, maks Rp 500 jt.', req: { months: 0 } },
-  { id: 'ki', name: 'Kredit Investasi — Bank Nusantara', rate: 0.105, years: 5, maxEbitda: 36, desc: 'Bunga 10,5%/tahun, plafon hingga 36x laba bulanan (butuh jaminan aset).', req: { months: 6 } },
-  { id: 'syariah', name: 'Pembiayaan Syariah — Bank Amanah', rate: 0.095, years: 7, maxEbitda: 48, desc: 'Margin 9,5%/tahun, tenor 7 tahun, untuk grup dengan ≥2 properti.', req: { months: 12, props: 2 } },
+  { id: 'kur', name: 'KUR — Bank Mitra UMKM', rate: 0.06, years: 3, max: 500e6, desc: 'Kredit Usaha Rakyat, bunga 6%/tahun, maks Rp 500 jt.', req: { months: 0 }, minScore: 500 },
+  { id: 'ki', name: 'Kredit Investasi — Bank Nusantara', rate: 0.105, years: 5, maxEbitda: 36, desc: 'Bunga mulai 10,5%/tahun, plafon hingga 36x laba bulanan & maks. nilai agunan. Covenant DSCR ≥ 1,25.', req: { months: 6 }, minScore: 620, secured: true },
+  { id: 'syariah', name: 'Pembiayaan Syariah — Bank Amanah', rate: 0.095, years: 7, maxEbitda: 48, desc: 'Margin mulai 9,5%/tahun, tenor 7 tahun, untuk grup dengan ≥2 properti. Agunan aset, covenant DSCR ≥ 1,25.', req: { months: 12, props: 2 }, minScore: 660, secured: true },
 ];
 // Strategi tumbuh untuk atraksi (selain wahana yang memakai WAHANA_RIDES).
 // demand = tambahan permintaan harian, wk = tambahan khusus Sabtu–Minggu, wd = khusus hari kerja,
@@ -475,7 +475,7 @@ const MILESTONES = [
   { id: 'wahana',   t: 'Wahana bermain pertama',             d: 'Bangun taman rekreasi.', reward: 'Brand +8' },
   { id: 'rev1m',    t: 'Pendapatan grup Rp 1 M / bulan',     d: 'Total pendapatan kotor sebulan ≥ Rp 1 miliar.', reward: 'Brand +10' },
   { id: 'val100',   t: 'Valuasi Rp 100 M — Loonars Group',   d: 'Valuasi perusahaan ≥ Rp 100 miliar.', reward: 'Brand +10' },
-  { id: 'ipo',      t: 'IPO di Bursa Efek',                  d: 'Valuasi ≥ Rp 1 triliun. Loonars go public!', reward: '🏆' },
+  { id: 'ipo',      t: 'IPO di Bursa Efek',                  d: 'Lolos syarat BEI, audit, OJK & bookbuilding — Loonars tercatat di bursa!', reward: '🏆' },
 ];
 
 // ---------- Glosarium (belajar) ----------

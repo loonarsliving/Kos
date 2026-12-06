@@ -298,6 +298,16 @@ const UI = {
       case 'dec': { const d = S.decisions.find(x => x.id === ds.id); if (d) resolveDecision(d, +ds.i, false); this.refreshAll(); break; }
       case 'openCompany': this.sheet(null); this.openModal({ kind: 'company', tab: ds.tab || 'ringkasan' }); break;
       case 'openFunding': this.sheet(null); this.openModal({ kind: 'funding', tab: ds.tab || 'investor' }); break;
+      case 'openBursa': this.sheet(null); this.openModal({ kind: 'bursa', tab: ds.tab || (S.listed ? 'saham' : S.ipo && S.ipo.stage && S.ipo.stage !== 'gagal' ? 'proses' : 'syarat') }); break;
+      case 'permit': res(startPermit(p, ds.k, false)); break;
+      case 'permitAll': res(startAllPermits(p)); break;
+      case 'audit': res(startAudit()); break;
+      case 'prepay': if (confirm('Lunasi pinjaman ini sekarang (penalti 2%)?')) res(prepayLoan(+ds.i)); break;
+      case 'gov': res(toggleGov(ds.k)); break;
+      case 'ipoStart': if (confirm('Mulai proses IPO? Biaya profesi penunjang dibayar di muka dan tidak kembali bila IPO gagal.')) { const r = ipoStart(ds.b, ds.u); res(r); if (r.ok) this.openModal({ kind: 'bursa', tab: 'proses' }); } break;
+      case 'ipoBook': { const fl = (+($('#ipo-float') || {}).value) / 100, lo = +($('#ipo-lo') || {}).value, hi = +($('#ipo-hi') || {}).value; res(ipoBook(fl, lo, hi)); break; }
+      case 'buyback': res(buyback(+ds.v)); break;
+      case 'rights': if (confirm('Terbitkan saham baru? Kepemilikanmu akan terdilusi.')) res(rightsIssue(+ds.v)); break;
       case 'openAcq': this.sheet(null); this.openModal({ kind: 'acq' }); break;
       case 'openCities': this.sheet(null); this.openModal({ kind: 'cities' }); break;
       case 'openLearn': this.openModal({ kind: 'learn', tab: ds.tab || 'mentor' }); break;
@@ -358,6 +368,7 @@ const UI = {
     const p = this.modal && this.modal.pid ? P(this.modal.pid) : null;
     const v = el.type === 'checkbox' ? el.checked : el.value;
     switch (c) {
+      case 'payout': if (S.listed) S.listed.payout = +v; break;
       case 'price': p.prices[ds.k] = Math.max(50000, Math.round((+v) / 5000) * 5000); break;
       case 'wk': p.weekendPct = +v; break;
       case 'sea': p.seasonPct = +v; break;
@@ -400,7 +411,8 @@ const UI = {
       title = `${esc(p.name)} <small>${PROP_TYPES[p.type].name} · ${districtOf(p.city, p.district).name}, ${CITIES[p.city].short}${p.mode === 'operator' ? ' · Operator' : ''}</small>`;
       tabs = propTabs(p);
       html = renderPropTab(p, m.tab);
-    } else if (m.kind === 'company') { title = 'Perusahaan Loonars'; tabs = [['ringkasan', 'Ringkasan'], ['laporan', 'Laporan bulanan'], ['portofolio', 'Portofolio']]; html = renderCompany(m.tab); }
+    } else if (m.kind === 'company') { title = 'Perusahaan Loonars'; tabs = [['ringkasan', 'Ringkasan'], ['laporan', 'Laporan bulanan'], ['pajak', '🧾 Pajak & audit'], ['portofolio', 'Portofolio']]; html = m.tab === 'pajak' ? renderPajak() : renderCompany(m.tab); }
+    else if (m.kind === 'bursa') { title = '📈 Bursa & IPO'; tabs = [['syarat', 'Syarat IPO'], ['proses', 'Proses IPO'], ['saham', 'Saham'], ['tatakelola', 'Tata kelola']]; html = renderBursa(m.tab); }
     else if (m.kind === 'funding') { title = 'Pendanaan'; tabs = [['investor', 'Investor (saham)'], ['bank', 'Pinjaman bank'], ['proposal', 'Status pengajuan']]; html = renderFunding(m.tab); }
     else if (m.kind === 'acq') { title = 'Akuisisi & kerja sama operator'; html = renderAcq(); }
     else if (m.kind === 'cities') { title = 'Ekspansi kota'; html = renderCities(); }
@@ -473,9 +485,10 @@ function acqCard(T) {
 }
 
 function propTabs(p) {
-  if (isAttr(p)) return [['ringkasan', 'Ringkasan'], ['strategi', '🎯 Strategi'], ['wahana', p.type === 'wahana' ? 'Wahana & tiket' : 'Harga & program'], ['staf', 'Staf'], ['tamu', 'Ulasan'], ['keuangan', 'Keuangan']];
+  if (isAttr(p)) return [['ringkasan', 'Ringkasan'], ['strategi', '🎯 Strategi'], ['wahana', p.type === 'wahana' ? 'Wahana & tiket' : 'Harga & program'], ['staf', 'Staf'], ['tamu', 'Ulasan'], ['keuangan', 'Keuangan'], ['izin', izinBadge(p)]];
   const t = [['villa', '🏡 Villa'], ['ringkasan', '📊 Ringkasan'], ['strategi', '🎯 Strategi'], ['frontdesk', '🛎️ Front Desk'], ['hk', '🧹 Housekeeping'], ['kamar', 'Kamar & Fasilitas'], ['harga', 'Harga & OTA'], ['staf', 'Staf'], ['tamu', 'Tamu & Ulasan'], ['keuangan', 'Keuangan']];
   if (p.mode === 'operator') t.push(['kontrak', 'Kontrak Pemilik']); else t.push(['investor', 'Investor Unit']);
+  if (p.mode !== 'operator') t.push(['izin', izinBadge(p)]);
   return t;
 }
 
@@ -493,6 +506,7 @@ function renderPropTab(p, tab) {
     case 'kontrak': return tabKontrak(p);
     case 'wahana': return tabWahana(p);
     case 'villa': return tabVilla(p);
+    case 'izin': return tabIzin(p);
     default: return tabRingkasan(p);
   }
 }
@@ -832,8 +846,8 @@ function renderCompany(tab) {
     if (!S.reports.length) return '<div class="empty">Belum ada laporan bulanan.</div>';
     const maxV = Math.max(1, ...S.reports.map(r => Math.abs(r.profit)));
     let h = '<div class="chart">' + S.reports.slice(-24).map(r => `<div class="cb" title="${monthLabel(r.month)}: ${fmtS(r.profit)}"><div class="${r.profit < 0 ? 'neg' : ''}" style="height:${Math.abs(r.profit) / maxV * 100}%"></div><span>${r.month.slice(5)}</span></div>`).join('') + '</div><div class="note">Laba bersih perusahaan per bulan.</div>';
-    h += '<table class="tbl"><tr><th>Bulan</th><th>Pendapatan kotor</th><th>Bagian Loonars</th><th>Kantor pusat</th><th>Sewa lahan</th><th>Bunga</th><th>Laba</th><th>Kas akhir</th><th></th></tr>';
-    for (const r of S.reports.slice().reverse()) h += `<tr><td>${monthLabel(r.month)}</td><td>${fmtS(r.gross)}</td><td>${fmtS(r.take)}</td><td>${fmtS(r.hq)}</td><td>${fmtS(r.lease || 0)}</td><td>${fmtS(r.interest)}</td><td class="${r.profit < 0 ? 'neg' : ''}"><b>${fmtS(r.profit)}</b></td><td>${fmtS(r.cash)}</td><td><button class="btn sm ghost" data-act="showReport" data-m="${r.month}">Detail</button></td></tr>`;
+    h += '<table class="tbl"><tr><th>Bulan</th><th>Pendapatan kotor</th><th>Bagian Loonars</th><th>Kantor pusat</th><th>Sewa lahan</th><th>Bunga</th><th>Pajak</th><th>Laba</th><th>Kas akhir</th><th></th></tr>';
+    for (const r of S.reports.slice().reverse()) h += `<tr><td>${monthLabel(r.month)}</td><td>${fmtS(r.gross)}</td><td>${fmtS(r.take)}</td><td>${fmtS(r.hq)}</td><td>${fmtS(r.lease || 0)}</td><td>${fmtS(r.interest)}</td><td>${fmtS((r.pb1 || 0) + (r.pph || 0))}</td><td class="${r.profit < 0 ? 'neg' : ''}"><b>${fmtS(r.profit)}</b></td><td>${fmtS(r.cash)}</td><td><button class="btn sm ghost" data-act="showReport" data-m="${r.month}">Detail</button></td></tr>`;
     return h + '</table>';
   }
   if (tab === 'portofolio') {
@@ -855,7 +869,8 @@ function renderCompany(tab) {
 
 function renderFunding(tab) {
   const m = companyMetrics();
-  if (tab === 'bank') {
+  if (tab === 'bank') return renderBank();
+  if (tab === 'bankOld') {
     let h = '<div class="note">Pinjaman bank tidak mengurangi kepemilikan, tapi cicilan wajib dibayar tiap bulan apa pun kondisinya.</div>';
     for (const B of BANKS) {
       const max = loanMax(B, m);
@@ -938,7 +953,7 @@ function renderMenu() {
 }
 
 function renderMonthReport(co) {
-  let h = `<div class="kpis">${kpi('Pendapatan kotor grup', fmtS(co.gross))}${kpi('Bagian Loonars', fmtS(co.take))}${kpi('Kantor pusat', fmtS(co.hq))}${kpi('Sewa lahan (amortisasi)', fmtS(co.lease || 0), 'dibayar tahunan di muka')}${kpi('Cicilan bank', fmtS(co.loanPay))}${kpi('Laba bersih perusahaan', fmtS(co.profit), '', co.profit < 0 ? 'warn' : '')}${kpi('Kas akhir bulan', fmtS(co.cash), '', co.cash < 0 ? 'warn' : '')}</div>`;
+  let h = `<div class="kpis">${kpi('Pendapatan kotor grup', fmtS(co.gross))}${kpi('Bagian Loonars', fmtS(co.take))}${kpi('Kantor pusat', fmtS(co.hq))}${kpi('Sewa lahan (amortisasi)', fmtS(co.lease || 0), 'dibayar tahunan di muka')}${kpi('Cicilan bank', fmtS(co.loanPay))}${co.pb1 != null ? kpi('Pajak (PB1 + PPh)', fmtS((co.pb1 || 0) + (co.pph || 0)), 'PB1 ' + fmtS(co.pb1) + ' · PPh ' + fmtS(co.pph || 0)) : ''}${co.gov ? kpi('Tata kelola', fmtS(co.gov)) : ''}${kpi('Laba bersih perusahaan', fmtS(co.profit), '', co.profit < 0 ? 'warn' : '')}${kpi('Kas akhir bulan', fmtS(co.cash), '', co.cash < 0 ? 'warn' : '')}</div>`;
   h += '<div class="sec-t">📝 Catatan mentor</div><ul class="lessons">' + co.lessons.map(l => `<li>${esc(l)}</li>`).join('') + '</ul>';
   for (const x of co.props) {
     const p = P(x.id);

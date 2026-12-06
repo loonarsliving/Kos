@@ -324,6 +324,9 @@ function newState(opts) {
     lastLebaranPaid: -1,
   };
   initCityPlots('jogja');
+  S.founded = 0;
+  if (typeof normalizeCorp === 'function') normalizeCorp();
+  S.tax.compliance = 100; S.credit.score = 650;
   return S;
 }
 

@@ -461,7 +461,8 @@ function expireDecisions(d) {
 // ---------------------------------------------------------------------
 function simProperty(p, d) {
   // konstruksi
-  if (p.coreDaysLeft > 0) {
+  corpPropDaily(p, d);
+  if (p.coreDaysLeft > 0 && !(p.haltUntil > d)) {
     p.coreDaysLeft--;
     if (p.coreDaysLeft === 0) addLog(`🏗️ Bangunan inti ${p.name} selesai dibangun.`, 'good', p.id);
   }
@@ -470,6 +471,7 @@ function simProperty(p, d) {
     if (r.daysLeft <= 0 && p.coreDaysLeft <= 0) { r.st = 'VC'; r.cleanQ = 0.95; addLog(`🛏️ Kamar ${r.no} (${unitName(p, r.type)}) di ${p.name} siap dijual.`, 'good', p.id); }
   }
   if (p.coreDaysLeft > 0) return;
+  if (p.sealedUntil > d) { if (isAttr(p) && p.wahana) { p.wahana.visitors = 0; p.wahana.delivery = 0; } return; }
   if (isAttr(p)) { simWahana(p, d); return; }
   const sell = sellableRooms(p);
   if (!sell.length) return;
@@ -775,17 +777,12 @@ function closeMonth(d) {
   }
   const nOp = S.props.filter(isOperating).length;
   if (nOp >= 3) { co.hq = 10e6 + (nOp - 3) * 5e6; addCash(-co.hq); }
-  for (const l of S.loans) {
-    const interest = l.balance * l.rate / 12;
-    const principal = Math.min(l.balance, l.monthly - interest);
-    l.balance -= principal; l.left--;
-    co.loanPay += l.monthly; co.interest += interest;
-    addCash(-l.monthly);
-  }
-  S.loans = S.loans.filter(l => l.left > 0 && l.balance > 1);
   co.lease = 0;
   for (const id in S.plots) { const pl = S.plots[id]; if (pl.status === 'leased' && pl.leaseYearly) co.lease += pl.leaseYearly / 12; }
-  co.profit = co.take - co.hq - co.interest - co.lease;
+  co.profit = co.take - co.hq - co.lease;
+  loansMonthly(co);
+  co.profit -= co.interest;
+  corpMonthly(co, d);
   co.cash = S.cash;
   co.valuation = companyMetrics().valuation;
   co.lessons = monthLessons(co);
@@ -879,7 +876,7 @@ function companyMetrics() {
   }
   const debt = S.loans.reduce((a, l) => a + l.balance, 0);
   const earnings = Math.max(0, avgProfit) * 12 * 8 * (1 + S.brand / 200);
-  const valuation = Math.max(0, earnings + assets + S.cash - debt);
+  const valuation = S.listed ? S.listed.price * S.listed.shares : Math.max(0, earnings + assets + S.cash - debt);
   return { months, occ, rating, props: op.length, cities, avgProfit, assets, debt, earnings, valuation };
 }
 
@@ -907,7 +904,7 @@ function checkMilestones() {
   if (Object.keys(S.unlocked).length >= 2) milestone('city2');
   const v = companyMetrics().valuation;
   if (v >= 100e9) milestone('val100');
-  if (v >= 1e12) milestone('ipo');
+  // milestone IPO kini hanya lewat proses IPO sungguhan (menu Bursa)
 }
 
 // ---------------------------------------------------------------------
@@ -1039,18 +1036,17 @@ function evaluateProposal(pr) {
     if (window.UI) UI.toast('📨 Term sheet dari ' + I.name);
   } else if (pr.kind === 'loan') {
     const B = BANKS.find(b => b.id === pr.bank);
-    const reasons = [];
-    if (B.req.months && m.months < B.req.months) reasons.push(`Usaha baru berjalan ${m.months} bulan (min. ${B.req.months})`);
-    if (B.req.props && m.props < B.req.props) reasons.push(`Properti beroperasi ${m.props} (min. ${B.req.props})`);
+    const reasons = loanCheck(B, m);
     const max = loanMax(B, m);
     if (pr.amount > max) reasons.push(`Plafon maksimal saat ini ${fmtS(max)}`);
     if (reasons.length) { pr.status = 'rejected'; pr.reasons = reasons; addLog(`❌ ${B.name} menolak pengajuan: ${reasons.join('; ')}.`, 'bad'); return; }
-    const r = B.rate / 12, n = B.years * 12;
+    const rate = rateFor(B), r = rate / 12, n = B.years * 12;
     const monthly = pr.amount * r / (1 - Math.pow(1 + r, -n));
-    S.loans.push({ name: B.name, principal: pr.amount, balance: pr.amount, rate: B.rate, monthly, left: n, day: S.day });
-    addCash(pr.amount);
+    const prov = pr.amount * 0.01;
+    S.loans.push({ name: B.name, bank: B.id, principal: pr.amount, balance: pr.amount, rate, monthly, left: n, day: S.day, kol: 1, secured: !!B.secured, dscrMin: B.secured ? 1.25 : 0 });
+    addCash(pr.amount - prov);
     pr.status = 'accepted';
-    addLog(`🏦 ${B.name} mencairkan ${fmtS(pr.amount)}. Cicilan ${fmtS(monthly)}/bulan selama ${n} bulan.`, 'gold');
+    addLog(`🏦 ${B.name} mencairkan ${fmtS(pr.amount)} (bunga ${pct(rate, 1)}/th sesuai skor kredit ${creditScore()}, provisi 1% ${fmtS(prov)}). Cicilan ${fmtS(monthly)}/bulan selama ${n} bulan.${B.secured ? ' Agunan: aset properti, covenant DSCR ≥ 1,25.' : ''}`, 'gold');
   } else if (pr.kind === 'operator') {
     const T = S.acq.find(a => a.id === pr.tid);
     if (!T || T.status !== 'nego') { pr.status = 'expired'; return; }
@@ -1068,8 +1064,11 @@ function evaluateProposal(pr) {
   }
 }
 function loanMax(B, m) {
-  if (B.max) return B.max;
-  return Math.max(0, m.avgProfit) * B.maxEbitda;
+  const owed = S.loans.filter(l => l.bank === B.id).reduce((a, l) => a + l.balance, 0);
+  if (B.max) return Math.max(0, B.max - owed);
+  let lim = Math.max(0, m.avgProfit) * B.maxEbitda;
+  if (B.secured) lim = Math.min(lim, Math.max(0, collateralValue() - pledged()));
+  return Math.max(0, lim);
 }
 
 // ---------------------------------------------------------------------
@@ -1085,6 +1084,7 @@ function leaseAndBuild(plotId, type, name, concept) {
   addCash(-total);
   const p = createProperty({ type, city: pl.city, district: pl.district, plotId, name, capex: T.core, concept: type === 'villa' ? (concept || 'excellent') : null });
   S.plots[plotId] = { status: 'leased', leaseYearly: lease, leaseUntil: S.day + 365, propId: p.id };
+  initPermits(p, 'new');
   mpPost(`${S.player.name} menyewa lahan di ${d.name} & membangun ${T.name} “${name}”.`);
   addLog(`📝 Sewa lahan ${d.name} ${fmtS(lease)}/tahun & mulai bangun ${T.name} “${name}” (${fmtS(T.core)}, ${T.coreDays} hari).`, 'gold', p.id);
   checkMilestones();
@@ -1249,6 +1249,8 @@ function takeOver(T, mode) {
   const type = T.kind === 'Villa' && T.rooms <= 10 ? 'villa' : 'hotel';
   const p = createProperty({ type, city: T.city, district: T.district, plotId: T.plotId, name: 'Loonars ' + d.name + ' (eks ' + T.name.split(' ').slice(-2).join(' ') + ')', mode });
   p.coreDaysLeft = 0;
+  initPermits(p, 'existing');
+  if (mode === 'operator') for (const k of permitsNeeded(p)) p.permits[k] = { st: 'ok' };   // izin milik pemilik properti
   for (let i = 0; i < T.rooms; i++) {
     const type2 = i < Math.ceil(T.rooms * 0.7) ? 'standard' : 'deluxe';
     p.roomSeq[type2] = (p.roomSeq[type2] || 0) + 1;
@@ -1432,6 +1434,7 @@ function simDay() {
   calendarEvents(d);
   for (const p of S.props.slice()) simProperty(p, d);
   simCompany(d);
+  corpDaily(d);
   randomEvents(d);
   S.day++;
   if (dateOf(S.day).getUTCDate() === 1) closeMonth(S.day);
