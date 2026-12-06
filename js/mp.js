@@ -99,6 +99,32 @@ const MP = {
   dayFrac() { return (this.elapsed() / this.world.ms_per_day) % 1; },
   speedLabel() { const s = MP_SPEEDS.find(x => x[0] === this.world.ms_per_day); return s ? s[1] : Math.round(this.world.ms_per_day / 1000) + ' detik = 1 hari'; },
 
+  // ---------- Dunia Loonars (satu dunia untuk semua) ----------
+  async enter(name, gender) {
+    const r = await this.rpc('tycoon_enter', { p_access: this.access, p_name: name, p_gender: gender });
+    this.world = r.world; this.me = r.player_id; this.token = r.token;
+    await this.syncClock();
+    return r;
+  },
+  // pindahkan properti yang lahannya sudah dipakai owner lain ke lahan kosong terdekat
+  relocate(occupied) {
+    const moved = [];
+    const free = q => !occupied.has(q.id) && (S.plots[q.id] || { status: 'available' }).status === 'available';
+    for (const id of Object.keys(S.plots)) {
+      const st = S.plots[id];
+      if (!['leased', 'owned', 'operated'].includes(st.status) || !occupied.has(id)) continue;
+      const pl = plotById(id); if (!pl) continue;
+      const all = genCityMap(pl.city).plots;
+      const alt = all.find(q => q.district === pl.district && q.size === pl.size && free(q)) || all.find(q => q.size === pl.size && free(q));
+      const p = P(st.propId);
+      if (!alt) { if (p) addLog(`⚠️ Lahan ${p.name} sudah dipakai owner lain dan tidak ada lahan kosong sepadan.`, 'bad', p.id); continue; }
+      S.plots[alt.id] = st; S.plots[id] = { status: 'available' };
+      if (p) { p.plotId = alt.id; p.district = alt.district; moved.push(p.name + ' → ' + districtOf(alt.city, alt.district).name); }
+    }
+    S.acq = S.acq.filter(T => !(T.status === 'nego' && T.plotId && occupied.has(T.plotId)));
+    return moved;
+  },
+
   // ---------- masuk dunia ----------
   async create(name, ms) { return this.rpc('tycoon_create_world', { p_access: this.access, p_name: name, p_ms: ms }); },
   async join(code, name, gender) {

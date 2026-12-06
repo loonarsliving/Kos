@@ -491,3 +491,6 @@ body.mp .mponly{display:flex!important}
 .strat .si .btn{margin-top:6px}
 .strat .gain{display:inline-block;background:#E3F4D7;color:#2F6B2A;border-radius:8px;padding:0 6px;font-size:12px;font-weight:700;margin-left:4px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+#startmain.busy{opacity:.6;pointer-events:none}
+#startmain.returning .gpick,#startmain.returning .gpick + label,#startmain.returning #pname,#startmain.returning > .slabel{display:none}
+#btn-enter{margin-top:14px}

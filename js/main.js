@@ -17,7 +17,6 @@ const Game = {
   showStart() {
     this.setSpeed(0);
     $('#start').classList.add('show');
-    $('#btn-continue').style.display = hasSave() ? 'inline-block' : 'none';
     this.renderLogin();
     this.renderMpStart();
   },
@@ -58,45 +57,69 @@ const Game = {
     MP.logout(); S = null; $('#pname').value = '';
     this.showStart();
   },
-  // ---------- multiplayer ----------
+  // ---------- Dunia Loonars ----------
+  globalPlayer() { return MP.myWorlds.find(p => p.world && p.world.code === 'LOONAR'); },
+  soloSave() { try { const raw = localStorage.getItem(SAVE_KEY); const st = raw ? JSON.parse(raw) : null; return st && st.version && st.props && !st.gameOver ? st : null; } catch (e) { return null; } },
   renderMpStart() {
-    const sel = $('#mp-speed');
-    if (!sel.options.length) sel.innerHTML = MP_SPEEDS.map(([v, l]) => `<option value="${v}" ${v === 300000 ? 'selected' : ''}>${l}</option>`).join('');
-    const el = $('#mp-resume');
-    el.innerHTML = MP.myWorlds.map((p, i) => `<button class="btn big mpgo" data-act="mpResume" data-i="${i}">🌐 Lanjut di “${esc(p.world.name)}”<small>${esc(p.name)} · kode ${esc(p.world.code)}</small></button>`).join('');
-    if (MP.myWorlds.length) $('#mpbox').open = true;
-    const w = new URLSearchParams(location.search).get('w');
-    if (w && !$('#mp-code').value) { $('#mp-code').value = w.toUpperCase(); $('#mpbox').open = true; }
+    const gp = this.globalPlayer(), btn = $('#btn-enter'), note = $('#enter-note');
+    if (!btn) return;
+    $('#startmain').classList.toggle('returning', !!gp);
+    if (gp) { btn.textContent = '🌐 Lanjut di Dunia Loonars'; note.innerHTML = `Masuk sebagai <b>${esc(gp.name)}</b>. Waktu dunia berjalan terus (5 menit = 1 hari) — bisnismu sudah berjalan selama kamu offline.`; return; }
+    btn.textContent = '🌐 Masuk Dunia Loonars';
+    const solo = this.soloSave();
+    note.innerHTML = 'Satu dunia untuk semua karyawan Loonars: waktu berjalan terus (5 menit = 1 hari), lahan & pasar dipakai bersama. Saat offline, bisnismu tetap berjalan.' +
+      (solo ? `<div class="alert ok" style="margin-top:8px">📦 Progres lama di perangkat ini ikut dibawa: kas <b>${fmtS(solo.cash)}</b>, <b>${solo.props.length} usaha</b>, saham ${pct(solo.ownership || 1)}. Usaha yang lahannya sudah dipakai owner lain dipindah ke lahan kosong terdekat.</div>` : '');
   },
   mpName() { return ($('#pname').value || '').trim() || (this.pickGender === 'F' ? 'Rara' : 'Raka'); },
   async mpBusy(fn) {
-    const box = $('#mpbox'); if (box.classList.contains('busy')) return;
+    const box = $('#startmain'); if (box.classList.contains('busy')) return;
     box.classList.add('busy');
     try { await fn(); } catch (e) { UI.toast('⚠️ ' + esc(e.message)); console.warn(e); }
     finally { box.classList.remove('busy'); }
   },
-  mpCreate() {
-    this.mpBusy(async () => {
-      const wn = ($('#mp-wname').value || '').trim() || ('Kota ' + this.mpName());
-      const w = await MP.create(wn, +$('#mp-speed').value);
-      $('#mp-code').value = w.code;
-      await this.mpJoinCode(w.code);
-    });
+  async importSolo(solo, name) {
+    const st = await MP.rpc('tycoon_state', MP.auth());
+    const occ = new Set((st.plots || []).filter(x => x.player_id !== MP.me).map(x => x.plot_id));
+    S = solo; normalizeState();
+    const from = fmtDate(S.day, false);
+    rebaseState(MP.dayNow());
+    S.player.name = name; S.player.gender = this.pickGender;
+    S.settings.pauseOnDecision = false; S.settings.pauseOnReport = false;
+    S.mp = { world: MP.world.id, code: MP.world.code, player: MP.me };
+    S.decisions = []; S.proposals = S.proposals.filter(x => x.status !== 'pending');
+    const moved = MP.relocate(occ);
+    addLog(`🌐 Progres lama (sampai ${from}) dibawa ke Dunia Loonars: kas ${fmtS(S.cash)}, ${S.props.length} usaha.${moved.length ? ' Dipindah karena lahan sudah dipakai: ' + moved.join(', ') + '.' : ''}`, 'gold');
+    try { localStorage.setItem(SAVE_KEY + '_dibawa', localStorage.getItem(SAVE_KEY)); localStorage.removeItem(SAVE_KEY); } catch (e) {}
+    MP.saveLocal();
   },
-  mpJoin() { this.mpBusy(() => this.mpJoinCode(($('#mp-code').value || '').trim().toUpperCase())); },
-  async mpJoinCode(code) {
-    if (!/^[A-Z0-9]{6}$/.test(code)) throw new Error('Kode dunia 6 huruf/angka.');
-    if (MP.on) MP.stop();
-    const name = this.mpName();
-    const r = await MP.join(code, name, this.pickGender);
-    if (r.existing) { await this.resumeInner({ player: r.player_id, token: r.token }); return; }
-    newState({ name, gender: this.pickGender, difficulty: 'normal' });
-    addLog(`🚀 ${name} mendirikan Loonars di Yogyakarta dengan modal ${fmtS(S.cash)}.`, 'gold');
-    MP.prepareNewState();
-    MP.start();
-    this.afterLoad();
-    UI.openModal({ kind: 'intro' });
-    MP.sync(true).catch(() => {});
+  enterWorld() {
+    if (!MP.access) return;
+    this.mpBusy(async () => {
+      if (MP.on) MP.stop();
+      const name = this.mpName();
+      const r = await MP.enter(name, this.pickGender);
+      const solo = this.soloSave();
+      if (r.existing) {
+        await this.resumeInner({ player: r.player_id, token: r.token });
+        const small = S.props.length < solo?.props.length || (S.props.length === solo?.props.length && S.cash < solo.cash);
+        if (solo && small && confirm(`Bawa progres lama di perangkat ini (kas ${fmtS(solo.cash)}, ${solo.props.length} usaha) ke Dunia Loonars? Karaktermu yang sekarang di dunia (kas ${fmtS(S.cash)}, ${S.props.length} usaha) akan diganti.`)) {
+          await this.importSolo(solo, r.name || name);
+          this.afterLoad(); MP.sync(true).catch(() => {});
+        }
+        return;
+      }
+      if (solo) await this.importSolo(solo, r.name || name);
+      else {
+        newState({ name: r.name || name, gender: this.pickGender, difficulty: 'normal' });
+        addLog(`🚀 ${r.name || name} mendirikan Loonars di Yogyakarta dengan modal ${fmtS(S.cash)}.`, 'gold');
+        MP.prepareNewState();
+      }
+      MP.start();
+      this.afterLoad();
+      if (!solo) UI.openModal({ kind: 'intro' });
+      MP.sync(true).catch(() => {});
+      MP.me().catch(() => {});
+    });
   },
   mpResume(sess) { this.mpBusy(() => this.resumeInner(sess)); },
   async resumeInner(sess) {
@@ -108,8 +131,10 @@ const Game = {
       let st = null;
       if (local && cloud) st = (cloud.day || 0) > (local.day || 0) ? cloud : local;
       else st = local || cloud;
-      if (st && st.version && st.props) { S = st; for (const c in S.unlocked) genCityMap(c); }
+      if (st && st.version && st.props) { S = st; normalizeState(); }
       else { newState({ name: r.player.name, gender: r.player.gender, difficulty: 'normal' }); MP.prepareNewState(); }
+      if (S.day > MP.dayNow() + 1) { const from = fmtDate(S.day, false); rebaseState(MP.dayNow()); addLog(`🌐 Pindah ke Dunia Loonars: tanggal disesuaikan dari ${from} ke jam dunia.`, 'gold'); }
+      S.mp = { world: MP.world.id, code: MP.world.code, player: MP.me };
       MP.start();
       this.afterLoad();
       const gap = MP.dayNow() - S.day;
@@ -131,11 +156,12 @@ const Game = {
       mpPost(`${name} memulai Loonars dari awal.`);
     });
   },
+  // hanya untuk pengujian lokal (tidak ada tombolnya di layar)
   start() {
     if (!MP.access) return;
     if (MP.on) MP.stop();
     const name = ($('#pname').value || '').trim() || (this.pickGender === 'F' ? 'Rara' : 'Raka');
-    newState({ name, gender: this.pickGender, difficulty: $('#pdiff').value });
+    newState({ name, gender: this.pickGender, difficulty: 'normal' });
     addLog(`🚀 ${name} mendirikan Loonars di Yogyakarta dengan modal ${fmtS(S.cash)}.`, 'gold');
     this.afterLoad();
     UI.openModal({ kind: 'intro' });

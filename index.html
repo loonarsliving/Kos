@@ -114,27 +114,8 @@
     </div>
     <label class="slabel" for="pname">Nama</label>
     <input id="pname" placeholder="Nama founder Loonars" maxlength="24">
-    <label class="slabel" for="pdiff">Modal awal</label>
-    <select id="pdiff">
-      <option value="mudah">Mudah — Rp 3 M</option>
-      <option value="normal" selected>Normal — Rp 1,5 M</option>
-      <option value="sulit">Sulit — Rp 800 jt</option>
-    </select>
-    <div class="sbtns">
-      <button class="btn big" data-act="start">Mulai baru</button>
-      <button class="btn big ghost" id="btn-continue" data-act="continue">Lanjutkan</button>
-    </div>
-    <details id="mpbox" class="mpbox">
-      <summary>🌐 Main bersama <small>satu kota, banyak owner — tiap perangkat jadi owner Loonars</small></summary>
-      <div id="mp-resume"></div>
-      <div class="note">Pakai nama & karakter di atas. Modal awal sama untuk semua (Rp 1,5 M). Waktu berjalan sendiri dan tidak bisa dijeda. Satu akun = satu karakter per dunia; masuk dari HP/laptop lain dengan akun yang sama untuk melanjutkan.</div>
-      <label class="slabel" for="mp-code">Gabung dengan kode dunia</label>
-      <div class="mprow"><input id="mp-code" placeholder="mis. K7QX2M" maxlength="6" autocapitalize="characters" autocomplete="off"><button class="btn" data-act="mpJoin">Gabung</button></div>
-      <label class="slabel" for="mp-wname">Atau buat dunia baru</label>
-      <input id="mp-wname" placeholder="Nama dunia, mis. Kelas Hospitality A" maxlength="40">
-      <select id="mp-speed"></select>
-      <button class="btn full" data-act="mpCreate">Buat dunia & undang teman</button>
-    </details>
+    <button class="btn big full" data-act="enterWorld" id="btn-enter">🌐 Masuk Dunia Loonars</button>
+    <div class="note" id="enter-note">Satu dunia untuk semua karyawan Loonars: waktu berjalan terus (5 menit = 1 hari), lahan & pasar dipakai bersama. Saat offline, bisnismu tetap berjalan.</div>
     </div>
     <div class="sfoot">Model bisnis mengikuti Loonars Private Living: bagi hasil 70/30, COGS Rp 65 rb/malam, jaminan investor, operasional resepsionis & housekeeping.</div>
   </div>

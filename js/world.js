@@ -213,6 +213,10 @@ function genCityMap(cityId) {
     });
   }
 
+  // lahan tambahan untuk dunia bersama: ditempatkan setelah lahan asli (ID lama tidak bergeser),
+  // memakai RNG terpisah agar tata letak lama tetap sama. Bila perlu, dibuat gang baru.
+  addExtraPlots(cityId, city, t, used, plots, inb);
+
   // pepohonan acak di rumput
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (t[y][x] === 'G' && !used[y][x] && r() < 0.12) t[y][x] = 'F';
 
@@ -221,6 +225,57 @@ function genCityMap(cityId) {
   const map = { cityId, t, v, plots, used };
   WORLD.maps[cityId] = map;
   return map;
+}
+
+const EXTRA_PLOT_MULT = 4;   // target: ±4× jumlah lahan asli per distrik (dunia bersama)
+function addExtraPlots(cityId, city, t, used, plots, inb) {
+  const r = mulberry32(hashStr(cityId + ':extra') + 11);
+  const bad = ['O', 'W', 'M', 'A', 'R', 'B'];
+  const isRoad = (x, y) => inb(x, y) && t[y][x] === 'R';
+  const fits = (px, py, n) => {
+    for (let yy = py; yy < py + n; yy++) for (let xx = px; xx < px + n; xx++) if (!inb(xx, yy) || used[yy][xx] || bad.includes(t[yy][xx])) return false;
+    return true;
+  };
+  const touchesRoad = (px, py, n) => { for (let k = 0; k < n; k++) if (isRoad(px + k, py - 1) || isRoad(px + k, py + n) || isRoad(px - 1, py + k) || isRoad(px + n, py + k)) return true; return false; };
+  const place = (d, size, idx, allowSpur) => {
+    const n = size === 'L' ? 3 : 2, [x0, y0, w, h] = d.rect, cands = [];
+    for (let py = y0 - 4; py <= y0 + h + 3 - n; py++) for (let px = x0 - 4; px <= x0 + w + 3 - n; px++) {
+      if (!fits(px, py, n)) continue;
+      const inside = px >= x0 && py >= y0 && px + n <= x0 + w && py + n <= y0 + h;
+      if (touchesRoad(px, py, n)) { cands.push([px, py, (inside ? 0 : 1) + r() * 0.9, null]); continue; }
+      if (!allowSpur) continue;
+      // gang (maks. 6 petak) dari sisi bawah kavling ke jalan terdekat
+      for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+        const sx = dx === 1 ? px + n : dx === -1 ? px - 1 : px + Math.floor(n / 2), sy = dy === 1 ? py + n : dy === -1 ? py - 1 : py + Math.floor(n / 2);
+        const path = [];
+        let x = sx, y = sy, ok = false;
+        for (let k = 0; k < 6; k++) {
+          if (!inb(x, y) || (used[y][x] && t[y][x] !== 'R') || ['O', 'M', 'A', 'B'].includes(t[y][x])) break;
+          if (t[y][x] === 'R') { ok = true; break; }
+          path.push([x, y]); x += dx; y += dy;
+        }
+        if (ok && path.length) { cands.push([px, py, 2 + path.length * 0.3 + (inside ? 0 : 1) + r() * 0.5, path]); break; }
+      }
+    }
+    if (!cands.length) return false;
+    cands.sort((a, b) => a[2] - b[2]);
+    const [px, py, , path] = cands[0];
+    if (path) for (const [x, y] of path) { t[y][x] = 'R'; used[y][x] = true; }
+    for (let yy = py; yy < py + n; yy++) for (let xx = px; xx < px + n; xx++) { used[yy][xx] = true; if (t[yy][xx] === 'U' || t[yy][xx] === 'F') t[yy][xx] = 'G'; }
+    plots.push({ id: cityId + '-' + d.id + '-' + idx, city: cityId, district: d.id, x: px, y: py, size, n, extra: true });
+    return true;
+  };
+  for (const pass of [false, true]) for (const d of city.districts) {
+    const base = d.plotsS + d.plotsL;
+    let have = plots.filter(p => p.district === d.id).length;
+    const target = Math.max(10, base * EXTRA_PLOT_MULT);
+    let idx = plots.filter(p => p.district === d.id).reduce((a, p) => Math.max(a, +p.id.split('-').pop() + 1), base);
+    let guard = 0;
+    while (have < target && guard++ < 40) {
+      const size = (have % 4 === 3 && d.plotsL) ? 'L' : 'S';
+      if (place(d, size, idx, pass) || (size === 'L' && place(d, 'S', idx, pass))) { idx++; have++; } else break;
+    }
+  }
 }
 
 function plotById(id) {
@@ -270,6 +325,40 @@ function newState(opts) {
   };
   initCityPlots('jogja');
   return S;
+}
+
+// Geser seluruh penanda waktu simpanan ke hari dunia (dipakai saat progres lama dibawa ke Dunia Loonars)
+const DAY_KEYS = new Set(['day', 'd', 'from', 'to', 'made', 'due', 'hired', 'exp', 'until', 'leaseUntil', 'last', 'created', 'cheer', 'manualDay', 'offerExp', 'oooUntil', 'openNext', 'openUntil', 'openedDay', 'arr', 'listedDay', 'nextAudit', 'expires', 'since']);
+function monthIdx(key) { const [y, m] = key.split('-').map(Number); return y * 12 + m - 1; }
+function shiftMonthKey(key, dm) { const i = monthIdx(key) + dm; return Math.floor(i / 12) + '-' + String(i % 12 + 1).padStart(2, '0'); }
+function rebaseState(target) {
+  const delta = target - S.day;
+  if (!delta) return 0;
+  const dm = monthIdx(monthKey(target)) - monthIdx(monthKey(S.day));
+  const seen = new Set();
+  const walk = o => {
+    if (!o || typeof o !== 'object' || seen.has(o)) return;
+    seen.add(o);
+    if (Array.isArray(o)) { o.forEach(walk); return; }
+    for (const k in o) {
+      const v = o[k];
+      if (typeof v === 'number' && DAY_KEYS.has(k)) o[k] = v + delta;
+      else if ((k === 'month' || k === 'mk') && typeof v === 'string' && /^\d{4}-\d{2}$/.test(v)) o[k] = shiftMonthKey(v, dm);
+      else if (v && typeof v === 'object') walk(v);
+    }
+  };
+  const ms = S.milestones; S.milestones = {};
+  walk(S);
+  for (const k in ms) S.milestones[k] = typeof ms[k] === 'number' ? ms[k] + delta : ms[k];
+  S.day = target;
+  S.lastLebaranPaid = -1;
+  return delta;
+}
+
+// lengkapi simpanan lama: lahan tambahan baru, field baru
+function normalizeState() {
+  for (const c in S.unlocked) { const m = genCityMap(c); for (const p of m.plots) if (!S.plots[p.id]) S.plots[p.id] = { status: 'available' }; }
+  if (typeof normalizeCorp === 'function') normalizeCorp();
 }
 
 function initCityPlots(cityId) {
@@ -332,7 +421,7 @@ function loadGame() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return false;
     S = JSON.parse(raw);
-    for (const c in S.unlocked) genCityMap(c);
+    normalizeState();
     return true;
   } catch (e) { console.error(e); return false; }
 }

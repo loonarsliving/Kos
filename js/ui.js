@@ -335,8 +335,7 @@ const UI = {
       case 'import': { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json'; inp.onchange = () => importSave(inp.files[0], ok => { if (ok) { this.closeModal(); Game.afterLoad(); } }); inp.click(); break; }
       case 'newgame': if (MP.on) { Game.mpLeave(); break; } if (confirm('Mulai permainan baru? Progres yang belum disimpan akan hilang.')) { this.closeModal(); Game.showStart(); } break;
       case 'showReport': { const co = S.reports.find(r => r.month === ds.m); if (co) this.openModal({ kind: 'report', co }); break; }
-      case 'start': Game.start(); break;
-      case 'continue': Game.continueGame(); break;
+      case 'enterWorld': Game.enterWorld(); break;
       case 'gender': document.querySelectorAll('.gsel').forEach(x => x.classList.toggle('on', x === el)); Game.pickGender = ds.g; break;
       case 'zoom': MapView.zoomBy(ds.z === 'in' ? 1.3 : 1 / 1.3); break;
     }
@@ -928,9 +927,10 @@ function renderLearn(tab) {
 }
 
 function renderMenu() {
-  if (MP.on) return `<div class="cards2"><div class="card"><div class="ct">🌐 Dunia “${esc(MP.world.name)}”</div><div class="note">Kode ${esc(MP.world.code)} · ${esc(MP.speedLabel())}. Progres tersimpan otomatis di cloud & perangkat ini.</div><div class="btnrow"><button class="btn" data-act="openWorld">Peringkat & kabar</button><button class="btn ghost" data-act="openWorld" data-tab="info">Undang teman</button><button class="btn ghost" data-act="save">Simpan sekarang</button></div></div>
+  if (MP.on) return `<div class="cards2"><div class="card"><div class="ct">🌐 Dunia “${esc(MP.world.name)}”</div><div class="note">${esc(MP.speedLabel())}. Progres tersimpan otomatis di cloud & perangkat ini.</div><div class="btnrow"><button class="btn" data-act="openWorld">Peringkat & kabar</button><button class="btn ghost" data-act="openWorld" data-tab="info">Info dunia</button><button class="btn ghost" data-act="save">Simpan sekarang</button></div></div>
     <div class="card"><div class="ct">⏱️ Waktu dunia</div><div class="note">Di mode bersama waktu tidak bisa dijeda atau dipercepat: semua owner hidup di kalender yang sama. Saat kamu offline, bisnismu tetap berjalan otomatis dan dikejar ketika kamu kembali.</div></div>
-    <div class="card"><div class="ct">🚪 Keluar</div><div class="note">Kembali ke layar awal. Lanjutkan kapan saja dari tombol “Lanjut di dunia”.</div><button class="btn ghost" data-act="mpLeave">Keluar dunia</button></div></div>`;
+    <div class="card"><div class="ct">🚪 Keluar</div><div class="note">Kembali ke layar awal. Lanjutkan kapan saja dari tombol “Lanjut di Dunia Loonars”.</div><button class="btn ghost" data-act="mpLeave">Keluar dunia</button></div>
+    <div class="card"><div class="ct">⚙️ Tampilan</div><label class="lbl">🌇 Suasana waktu <select data-chg="set" data-k="mood">${[['auto','Otomatis (ikut jam dunia)'],['pagi','Pagi'],['siang','Siang'],['sore','Sore keemasan'],['malam','Malam']].map(([k, n]) => `<option value="${k}" ${(S.settings.mood || 'auto') === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div></div>`;
   return `<div class="cards2"><div class="card"><div class="ct">💾 Simpan & muat</div><div class="note">Otomatis tersimpan di browser setiap awal bulan.</div><div class="btnrow"><button class="btn" data-act="save">Simpan sekarang</button><button class="btn ghost" data-act="export">Ekspor file</button><button class="btn ghost" data-act="import">Impor file</button></div></div>
     <div class="card"><div class="ct">⚙️ Pengaturan</div><label class="lbl"><input type="checkbox" data-chg="set" data-k="pauseOnDecision" ${S.settings.pauseOnDecision ? 'checked' : ''}> Jeda otomatis saat ada komplain/keputusan</label><label class="lbl"><input type="checkbox" data-chg="set" data-k="pauseOnReport" ${S.settings.pauseOnReport ? 'checked' : ''}> Tampilkan laporan bulanan</label><label class="lbl">🌇 Suasana waktu <select data-chg="set" data-k="mood">${[['auto','Otomatis (berganti)'],['pagi','Pagi'],['siang','Siang'],['sore','Sore keemasan'],['malam','Malam']].map(([k, n]) => `<option value="${k}" ${(S.settings.mood || 'auto') === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
     <div class="card"><div class="ct">⌨️ Kontrol</div><div class="note">Spasi: jeda/lanjut · 1/2/3: kecepatan · Scroll: zoom peta · Seret: geser peta · Esc: tutup jendela</div></div>
@@ -953,7 +953,7 @@ function renderIntro() {
     <p>Halo <b>${esc(S.player.name)}</b>! Kamu adalah pendiri <b>Loonars</b>. Dengan modal <b>${fmtS(S.cash)}</b> kamu memulai dari <b>Yogyakarta</b>: menyewa lahan dan membangun villa butik maksimal 10 kamar.</p>
     <p>Kelola operasional seperti di Loonars sungguhan: <b>resepsionis</b> (check-in/out), <b>housekeeping</b> (VD → VC), harga & <b>OTA</b> (Traveloka, tiket.com, Agoda, Booking.com, Airbnb), staf & gaji, sampai <b>bagi hasil 70/30</b> dengan investor unit.</p>
     <p>Tamu akan memuji, komplain, menulis ulasan, dan yang puas bisa <b>booking lagi</b>. Kembangkan Loonars: villa kedua, kelola properti orang lain sebagai <b>operator</b>, ajukan <b>investasi</b> ke investor & bank, ekspansi ke Bali dan kota lain, bangun <b>resort</b> dan <b>wahana bermain</b>, sampai IPO!</p>
-    ${MP.on ? `<p class="note">🌐 <b>Mode bersama</b> di dunia “${esc(MP.world.name)}” (kode <b>${esc(MP.world.code)}</b>). Owner lain bersaing di kota yang sama: lahan yang sudah diambil orang lain bertanda bendera warna mereka, dan villa yang berdekatan berebut tamu — harga & rating menentukan siapa yang dapat lebih banyak. Waktu berjalan sendiri (${esc(MP.speedLabel())}).</p>` : ''}
+    ${MP.on ? `<p class="note">🌐 <b>Dunia Loonars</b> — semua karyawan bermain di dunia yang sama. Owner lain bersaing di kota yang sama: lahan yang sudah diambil orang lain bertanda bendera warna mereka, dan villa yang berdekatan berebut tamu — harga & rating menentukan siapa yang dapat lebih banyak. Waktu berjalan sendiri (${esc(MP.speedLabel())}).</p>` : ''}
     <p class="note">Mulai: klik kavling bertanda <b>SEWA</b> di peta (misalnya di Mlati, lokasi asli Loonars Private Living). ${MP.on ? 'Ambil lahan terbaik sebelum keduluan!' : 'Permainan dimulai dalam keadaan dijeda — tekan ▶ atau Spasi untuk menjalankan waktu.'}</p>
     <button class="btn" data-act="close">Ayo mulai!</button></div></div>`;
 }
@@ -1012,9 +1012,8 @@ function renderWorld(tab) {
   }
   if (tab === 'info') {
     const link = location.origin + location.pathname + '?w=' + W.code;
-    return `<div class="cards2"><div class="card"><div class="ct">📨 Undang owner lain</div><div class="note">Bagikan kode atau link ini. Setiap orang main di perangkatnya sendiri sebagai owner Loonars masing-masing, di kota yang sama.</div>
-      <div class="bigcode">${esc(W.code)}</div><div class="btnrow"><button class="btn" data-act="copy" data-text="${esc(W.code)}">Salin kode</button><button class="btn ghost" data-act="copy" data-text="${esc(link)}">Salin link</button></div></div>
-      <div class="card"><div class="ct">⏱️ Waktu dunia</div><div class="row"><span>Kecepatan</span><b>${esc(MP.speedLabel())}</b></div><div class="row"><span>Hari dunia</span><b>${MP.dayNow()} · ${fmtDate(MP.dayNow())}</b></div><div class="row"><span>Owner</span><b>${MP.players.size}/30</b></div><div class="note">Waktu berjalan terus untuk semua owner. Saat offline, bisnismu berjalan otomatis.</div></div>
+    return `<div class="cards2"><div class="card"><div class="ct">🌍 Dunia Loonars</div><div class="note">Semua karyawan Loonars yang bermain otomatis berada di dunia ini — tidak perlu kode. Ajak rekan kerja membuka game dan masuk dengan akun karyawannya.</div><div class="btnrow"><button class="btn ghost" data-act="copy" data-text="${esc(location.origin + location.pathname)}">Salin link game</button></div></div>
+      <div class="card"><div class="ct">⏱️ Waktu dunia</div><div class="row"><span>Kecepatan</span><b>${esc(MP.speedLabel())}</b></div><div class="row"><span>Hari dunia</span><b>${MP.dayNow()} · ${fmtDate(MP.dayNow())}</b></div><div class="row"><span>Owner</span><b>${MP.players.size}</b></div><div class="note">Waktu berjalan terus untuk semua owner. Saat offline, bisnismu berjalan otomatis.</div></div>
       <div class="card"><div class="ct">📱 Pindah perangkat</div><div class="note">Buka game di HP/laptop lain, masuk dengan akun karyawan yang sama, lalu pilih “Lanjut di …”. Karaktermu ikut dengan akunmu.</div></div>
       <div class="card"><div class="ct">🚪 Keluar</div><button class="btn ghost" data-act="mpLeave">Keluar dunia</button></div></div>`;
   }
